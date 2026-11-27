@@ -1,0 +1,151 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'chat.gpt.sandoval@gmail.com';
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidCliente(data) {
+      return data.keys().hasAll([
+          'nombre', 'slug', 'fotoUrl', 'perfilUrl', 'descripcion',
+          'testimonios', 'visible', 'orden', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'nombre', 'slug', 'fotoUrl', 'perfilUrl', 'descripcion',
+          'testimonios', 'visible', 'orden', 'createdAt', 'updatedAt'
+        ])
+        && data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 120
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 120 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.fotoUrl is string && data.fotoUrl.size() >= 1 && data.fotoUrl.size() <= 1000
+        && data.perfilUrl is string && data.perfilUrl.size() <= 1000
+        && data.descripcion is string && data.descripcion.size() <= 1000
+        && data.testimonios is list && data.testimonios.size() <= 20
+        && (data.testimonios.size() == 0 || (
+          data.testimonios[0] is map
+          && data.testimonios[0].keys().hasAll(['texto', 'autor'])
+          && data.testimonios[0].keys().hasOnly(['texto', 'autor'])
+          && data.testimonios[0].texto is string && data.testimonios[0].texto.size() >= 1 && data.testimonios[0].texto.size() <= 600
+          && data.testimonios[0].autor is string && data.testimonios[0].autor.size() <= 120
+        ))
+        && data.visible is bool
+        && data.orden is number
+        && data.createdAt is number
+        && data.updatedAt is number;
+    }
+
+    function isValidCategoria(data) {
+      return data.keys().hasAll([
+          'nombre', 'slug', 'visible', 'orden', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'nombre', 'slug', 'visible', 'orden', 'createdAt', 'updatedAt'
+        ])
+        && data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 100
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 100 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.visible is bool
+        && data.orden is number
+        && data.createdAt is number
+        && data.updatedAt is number;
+    }
+
+    function isValidTrabajo(data) {
+      return data.keys().hasAll([
+          'titulo', 'tipo', 'archivoUrl', 'imagenesUrls', 'portadaUrl',
+          'descripcion', 'perteneceTipo', 'clienteId', 'categoriaId',
+          'visible', 'destacado', 'orden', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'titulo', 'tipo', 'archivoUrl', 'imagenesUrls', 'portadaUrl',
+          'descripcion', 'perteneceTipo', 'clienteId', 'categoriaId',
+          'visible', 'destacado', 'orden', 'createdAt', 'updatedAt'
+        ])
+        && data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 160
+        && data.tipo is string && (data.tipo == 'video' || data.tipo == 'imagen')
+        && data.archivoUrl is string && data.archivoUrl.size() >= 1 && data.archivoUrl.size() <= 1000
+        && data.imagenesUrls is list && data.imagenesUrls.size() >= 1 && data.imagenesUrls.size() <= 20
+        && (data.imagenesUrls[0] is string && data.imagenesUrls[0].size() >= 1 && data.imagenesUrls[0].size() <= 1000)
+        && data.portadaUrl is string && data.portadaUrl.size() >= 1 && data.portadaUrl.size() <= 1000
+        && data.descripcion is string && data.descripcion.size() <= 1000
+        && data.perteneceTipo is string && (data.perteneceTipo == 'cliente' || data.perteneceTipo == 'categoria')
+        && data.clienteId is string && data.clienteId.size() <= 128
+        && data.categoriaId is string && data.categoriaId.size() <= 128
+        && (
+          (data.perteneceTipo == 'cliente' && data.clienteId.size() >= 1 && data.categoriaId.size() == 0) ||
+          (data.perteneceTipo == 'categoria' && data.categoriaId.size() >= 1 && data.clienteId.size() == 0)
+        )
+        && data.visible is bool
+        && data.destacado is bool
+        && data.orden is number
+        && data.createdAt is number
+        && data.updatedAt is number;
+    }
+
+    // 4. Collection Rules: /clientes/{clienteId}
+    match /clientes/{clienteId} {
+      allow get: if isValidId(clienteId) && (existing().visible == true || isAdmin());
+      allow list: if existing().visible == true || isAdmin();
+      allow create: if isAdmin() && isValidId(clienteId) && isValidCliente(incoming());
+      allow update: if isAdmin() && isValidId(clienteId) && isValidCliente(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nombre', 'slug', 'fotoUrl', 'perfilUrl', 'descripcion',
+          'testimonios', 'visible', 'orden', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(clienteId);
+    }
+
+    // 5. Collection Rules: /categorias/{categoriaId}
+    match /categorias/{categoriaId} {
+      allow get: if isValidId(categoriaId) && (existing().visible == true || isAdmin());
+      allow list: if existing().visible == true || isAdmin();
+      allow create: if isAdmin() && isValidId(categoriaId) && isValidCategoria(incoming());
+      allow update: if isAdmin() && isValidId(categoriaId) && isValidCategoria(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nombre', 'slug', 'visible', 'orden', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(categoriaId);
+    }
+
+    // 6. Collection Rules: /trabajos/{trabajoId}
+    match /trabajos/{trabajoId} {
+      allow get: if isValidId(trabajoId) && (existing().visible == true || isAdmin());
+      allow list: if existing().visible == true || isAdmin();
+      allow create: if isAdmin() && isValidId(trabajoId) && isValidTrabajo(incoming());
+      allow update: if isAdmin() && isValidId(trabajoId) && isValidTrabajo(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titulo', 'tipo', 'archivoUrl', 'imagenesUrls', 'portadaUrl',
+          'descripcion', 'perteneceTipo', 'clienteId', 'categoriaId',
+          'visible', 'destacado', 'orden', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(trabajoId);
+    }
+  }
+}

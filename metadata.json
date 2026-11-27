@@ -1,0 +1,8 @@
+{
+  "name": "Luis Sandoval — Portafolio",
+  "description": "[CREADOR MULTIMEDIA Y DISEÑADOR]. Videos, miniaturas y diseño.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

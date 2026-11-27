@@ -1,0 +1,220 @@
+{
+  "entities": {
+    "Cliente": {
+      "title": "Cliente",
+      "description": "Perfil de un cliente del portafolio con foto, enlace externo, descripción y testimonios.",
+      "type": "object",
+      "properties": {
+        "nombre": {
+          "type": "string",
+          "description": "Nombre visible del cliente",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "slug": {
+          "type": "string",
+          "description": "Identificador amigable para la URL (/cliente/NOMBRE-EN-URL)",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fotoUrl": {
+          "type": "string",
+          "description": "Enlace directo a la foto o logo del cliente",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "perfilUrl": {
+          "type": "string",
+          "description": "Enlace opcional al perfil del cliente (YouTube, Instagram, etc.)",
+          "maxLength": 1000
+        },
+        "descripcion": {
+          "type": "string",
+          "description": "Descripción corta del cliente o colaboración",
+          "maxLength": 1000
+        },
+        "testimonios": {
+          "type": "array",
+          "description": "Lista acotada de testimonios (texto y autor opcional)"
+        },
+        "visible": {
+          "type": "boolean",
+          "description": "Indica si el cliente es visible públicamente"
+        },
+        "orden": {
+          "type": "number",
+          "description": "Orden numérico para mostrar en la cuadrícula"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Marca de tiempo de creación en milisegundos"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Marca de tiempo de última actualización en milisegundos"
+        }
+      },
+      "required": [
+        "nombre",
+        "slug",
+        "fotoUrl",
+        "perfilUrl",
+        "descripcion",
+        "testimonios",
+        "visible",
+        "orden",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Categoria": {
+      "title": "Categoria",
+      "description": "Categoría para clasificar trabajos independientes que no pertenecen a un cliente específico.",
+      "type": "object",
+      "properties": {
+        "nombre": {
+          "type": "string",
+          "description": "Nombre de la categoría (ej. Miniaturas, Flyers, Videos promocionales)",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "slug": {
+          "type": "string",
+          "description": "Slug identificador de la categoría",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visible": {
+          "type": "boolean",
+          "description": "Indica si la categoría es visible públicamente"
+        },
+        "orden": {
+          "type": "number",
+          "description": "Orden numérico para los botones de filtro"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Marca de tiempo de creación en milisegundos"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Marca de tiempo de última actualización en milisegundos"
+        }
+      },
+      "required": [
+        "nombre",
+        "slug",
+        "visible",
+        "orden",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Trabajo": {
+      "title": "Trabajo",
+      "description": "Trabajo multimedia del portafolio (Video .mp4 o Galería de imágenes) asociado a un cliente O a una categoría.",
+      "type": "object",
+      "properties": {
+        "titulo": {
+          "type": "string",
+          "description": "Título del trabajo",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "tipo": {
+          "type": "string",
+          "description": "Tipo de medio: video o imagen",
+          "enum": ["video", "imagen"]
+        },
+        "archivoUrl": {
+          "type": "string",
+          "description": "Enlace directo del archivo principal (.mp4 o primera imagen)",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "imagenesUrls": {
+          "type": "array",
+          "description": "Lista de enlaces de imágenes para galería (cuando tipo == imagen)"
+        },
+        "portadaUrl": {
+          "type": "string",
+          "description": "Enlace de imagen de portada (obligatorio para videos)",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "descripcion": {
+          "type": "string",
+          "description": "Descripción corta opcional del trabajo",
+          "maxLength": 1000
+        },
+        "perteneceTipo": {
+          "type": "string",
+          "description": "Define si pertenece a un cliente o a una categoría (mutuamente excluyente)",
+          "enum": ["cliente", "categoria"]
+        },
+        "clienteId": {
+          "type": "string",
+          "description": "ID del cliente cuando perteneceTipo == cliente (vacío si es categoría)",
+          "maxLength": 128
+        },
+        "categoriaId": {
+          "type": "string",
+          "description": "ID de la categoría cuando perteneceTipo == categoria (vacío si es cliente)",
+          "maxLength": 128
+        },
+        "visible": {
+          "type": "boolean",
+          "description": "Si el trabajo es visible públicamente"
+        },
+        "destacado": {
+          "type": "boolean",
+          "description": "Si el trabajo está marcado como destacado"
+        },
+        "orden": {
+          "type": "number",
+          "description": "Orden numérico en la cuadrícula"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Marca de tiempo de creación en milisegundos"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Marca de tiempo de última actualización en milisegundos"
+        }
+      },
+      "required": [
+        "titulo",
+        "tipo",
+        "archivoUrl",
+        "imagenesUrls",
+        "portadaUrl",
+        "descripcion",
+        "perteneceTipo",
+        "clienteId",
+        "categoriaId",
+        "visible",
+        "destacado",
+        "orden",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/clientes/{clienteId}": {
+      "schema": { "$ref": "#/entities/Cliente" },
+      "description": "Colección de clientes del portafolio."
+    },
+    "/categorias/{categoriaId}": {
+      "schema": { "$ref": "#/entities/Categoria" },
+      "description": "Colección de categorías para trabajos sin cliente."
+    },
+    "/trabajos/{trabajoId}": {
+      "schema": { "$ref": "#/entities/Trabajo" },
+      "description": "Colección de trabajos multimedia (videos e imágenes)."
+    }
+  }
+}

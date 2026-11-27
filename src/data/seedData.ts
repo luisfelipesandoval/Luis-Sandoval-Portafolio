@@ -1,0 +1,221 @@
+import { Categoria, Cliente, Trabajo } from '../types/portfolio';
+
+// Rutas de imágenes generadas en alta resolución (a todo color)
+export const IMG_CLIENT_CREATOR = '/src/assets/images/client_avatar_creator_1795755714362.jpg';
+export const IMG_CLIENT_LABEL = '/src/assets/images/client_avatar_label_1795755715244.jpg';
+export const IMG_WORK_DOCU = '/src/assets/images/work_thumbnail_docu_1795755715680.jpg';
+export const IMG_WORK_FLYER = '/src/assets/images/work_flyer_festival_1795755717157.jpg';
+export const IMG_WORK_COMMERCIAL = '/src/assets/images/work_video_commercial_1795755717200.jpg';
+
+export const SITE_CONFIG = {
+  nombre: '[TU NOMBRE]',
+  rol: '[CREADOR MULTIMEDIA Y DISEÑADOR]',
+  adminEmail: 'chat.gpt.sandoval@gmail.com',
+  whatsappUrl: 'https://wa.me/[TU NÚMERO CON CÓDIGO DE PAÍS]',
+  redes: [
+    { nombre: 'Instagram', url: 'https://instagram.com/' },
+    { nombre: 'TikTok', url: 'https://tiktok.com/' },
+    { nombre: 'LinkedIn', url: 'https://linkedin.com/' },
+    { nombre: 'Behance', url: 'https://behance.net/' },
+  ],
+};
+
+export const INITIAL_CLIENTES: Cliente[] = [
+  {
+    id: 'cli-mateo-rios',
+    nombre: 'Mateo Ríos',
+    slug: 'mateo-rios',
+    fotoUrl: IMG_CLIENT_CREATOR,
+    perfilUrl: 'https://youtube.com/',
+    descripcion: 'Creador de documentales tecnológicos y ensayos visuales en YouTube con más de 1.4M de suscriptores.',
+    testimonios: [
+      {
+        texto: 'Desde que trabajamos juntos en las miniaturas y la edición de retención, el CTR del canal subió del 5.2% al 11.4% en tres meses.',
+        autor: 'Mateo Ríos — Director del canal',
+      },
+      {
+        texto: 'Entiende exactamente el ritmo narrativo y entrega cada pieza lista para publicar sin revisiones interminables.',
+        autor: 'Equipo de Producción',
+      },
+    ],
+    visible: true,
+    orden: 1,
+    createdAt: 1710000001000,
+    updatedAt: 1710000001000,
+  },
+  {
+    id: 'cli-valeria-kohl',
+    nombre: 'Valeria Kohl / Nocturna',
+    slug: 'valeria-kohl-nocturna',
+    fotoUrl: IMG_CLIENT_LABEL,
+    perfilUrl: 'https://instagram.com/',
+    descripcion: 'Productora de música electrónica y sello independiente especializado en eventos audiovisuales y lanzamientos en vinilo.',
+    testimonios: [
+      {
+        texto: 'La identidad visual de nuestra gira y los teasers promocionales agotaron las entradas en 48 horas.',
+        autor: 'Valeria Kohl — Fundadora',
+      },
+    ],
+    visible: true,
+    orden: 2,
+    createdAt: 1710000002000,
+    updatedAt: 1710000002000,
+  },
+];
+
+export const INITIAL_CATEGORIAS: Categoria[] = [
+  {
+    id: 'cat-miniaturas',
+    nombre: 'Miniaturas',
+    slug: 'miniaturas',
+    visible: true,
+    orden: 1,
+    createdAt: 1710000001000,
+    updatedAt: 1710000001000,
+  },
+  {
+    id: 'cat-flyers',
+    nombre: 'Flyers',
+    slug: 'flyers',
+    visible: true,
+    orden: 2,
+    createdAt: 1710000002000,
+    updatedAt: 1710000002000,
+  },
+  {
+    id: 'cat-videos-promocionales',
+    nombre: 'Videos promocionales',
+    slug: 'videos-promocionales',
+    visible: true,
+    orden: 3,
+    createdAt: 1710000003000,
+    updatedAt: 1710000003000,
+  },
+];
+
+export const INITIAL_TRABAJOS: Trabajo[] = [
+  // Trabajos sin cliente (Sección "Más trabajos")
+  {
+    id: 'trab-miniatura-cyber',
+    titulo: 'Miniatura Key Art: The Rise of the Cyber Metropolis',
+    tipo: 'imagen',
+    archivoUrl: IMG_WORK_DOCU,
+    imagenesUrls: [IMG_WORK_DOCU, IMG_WORK_COMMERCIAL],
+    portadaUrl: IMG_WORK_DOCU,
+    descripcion: 'Composición de alto impacto visual, iluminación volumétrica e integración tipográfica para documental tecnológico.',
+    perteneceTipo: 'categoria',
+    clienteId: '',
+    categoriaId: 'cat-miniaturas',
+    visible: true,
+    destacado: true,
+    orden: 1,
+    createdAt: 1710000001000,
+    updatedAt: 1710000001000,
+  },
+  {
+    id: 'trab-flyer-synthetic',
+    titulo: 'Afiche & Flyer Oficial: Synthetic Flux Night',
+    tipo: 'imagen',
+    archivoUrl: IMG_WORK_FLYER,
+    imagenesUrls: [IMG_WORK_FLYER],
+    portadaUrl: IMG_WORK_FLYER,
+    descripcion: 'Diseño de cartel editorial y adaptación para redes sociales con retícula suiza y gradientes cromáticos.',
+    perteneceTipo: 'categoria',
+    clienteId: '',
+    categoriaId: 'cat-flyers',
+    visible: true,
+    destacado: true,
+    orden: 2,
+    createdAt: 1710000002000,
+    updatedAt: 1710000002000,
+  },
+  {
+    id: 'trab-video-aurora',
+    titulo: 'Spot Comercial 3D: Aurora Wireless Headphones',
+    tipo: 'video',
+    archivoUrl: 'synthetic-demo://aurora-horizontal.mp4',
+    imagenesUrls: [IMG_WORK_COMMERCIAL],
+    portadaUrl: IMG_WORK_COMMERCIAL,
+    descripcion: 'Dirección de arte, animación 3D y diseño sonoro para campaña de lanzamiento de auriculares inalámbricos.',
+    perteneceTipo: 'categoria',
+    clienteId: '',
+    categoriaId: 'cat-videos-promocionales',
+    visible: true,
+    destacado: true,
+    orden: 3,
+    createdAt: 1710000003000,
+    updatedAt: 1710000003000,
+  },
+
+  // Trabajos para Cliente 1: Mateo Ríos
+  {
+    id: 'trab-mateo-docu-video',
+    titulo: 'Intro & Ensayo Visual: El Futuro de las Ciudades IA',
+    tipo: 'video',
+    archivoUrl: 'synthetic-demo://cyber-docu-horizontal.mp4',
+    imagenesUrls: [IMG_WORK_DOCU],
+    portadaUrl: IMG_WORK_DOCU,
+    descripcion: 'Edición documental dinámica, motion graphics 3D y corrección de color cinematográfica (4K 60fps).',
+    perteneceTipo: 'cliente',
+    clienteId: 'cli-mateo-rios',
+    categoriaId: '',
+    visible: true,
+    destacado: true,
+    orden: 1,
+    createdAt: 1710000004000,
+    updatedAt: 1710000004000,
+  },
+  {
+    id: 'trab-mateo-pack-miniaturas',
+    titulo: 'Pack de Miniaturas A/B Testing — Temporada 4',
+    tipo: 'imagen',
+    archivoUrl: IMG_WORK_DOCU,
+    imagenesUrls: [IMG_WORK_DOCU, IMG_WORK_COMMERCIAL],
+    portadaUrl: IMG_WORK_DOCU,
+    descripcion: 'Variaciones de color y contraste diseñadas para maximizar el CTR en dispositivos móviles.',
+    perteneceTipo: 'cliente',
+    clienteId: 'cli-mateo-rios',
+    categoriaId: '',
+    visible: true,
+    destacado: false,
+    orden: 2,
+    createdAt: 1710000005000,
+    updatedAt: 1710000005000,
+  },
+
+  // Trabajos para Cliente 2: Valeria Kohl / Nocturna
+  {
+    id: 'trab-valeria-flyer-tour',
+    titulo: 'Identidad Gráfica & Flyers: Gira Synthetic Flux',
+    tipo: 'imagen',
+    archivoUrl: IMG_WORK_FLYER,
+    imagenesUrls: [IMG_WORK_FLYER, IMG_WORK_COMMERCIAL],
+    portadaUrl: IMG_WORK_FLYER,
+    descripcion: 'Sistema visual completo para cartelería impresa, portadas de single y piezas digitales.',
+    perteneceTipo: 'cliente',
+    clienteId: 'cli-valeria-kohl',
+    categoriaId: '',
+    visible: true,
+    destacado: true,
+    orden: 1,
+    createdAt: 1710000006000,
+    updatedAt: 1710000006000,
+  },
+  {
+    id: 'trab-valeria-reel-vertical',
+    titulo: 'Teaser Vertical 9:16: Nocturna Live Session',
+    tipo: 'video',
+    archivoUrl: 'synthetic-demo://nocturna-vertical.mp4',
+    imagenesUrls: [IMG_WORK_FLYER],
+    portadaUrl: IMG_WORK_FLYER,
+    descripcion: 'Video vertical promocional optimizado para Reels y TikTok sin recortes.',
+    perteneceTipo: 'cliente',
+    clienteId: 'cli-valeria-kohl',
+    categoriaId: '',
+    visible: true,
+    destacado: true,
+    orden: 2,
+    createdAt: 1710000007000,
+    updatedAt: 1710000007000,
+  },
+];
