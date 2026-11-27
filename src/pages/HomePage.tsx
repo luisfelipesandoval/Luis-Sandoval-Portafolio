@@ -311,9 +311,17 @@ export const HomePage: React.FC = () => {
               ))}
             </div>
 
-            <p className="text-xs text-neutral-400">
-              © {new Date().getFullYear()} {SITE_CONFIG.nombre}
-            </p>
+            <div className="flex items-center gap-4">
+              <p className="text-xs text-neutral-400">
+                © {new Date().getFullYear()} {SITE_CONFIG.nombre}
+              </p>
+              <Link
+                to="/admin"
+                className="text-[11px] text-neutral-700 hover:text-neutral-500 transition-colors"
+              >
+                Admin
+              </Link>
+            </div>
           </div>
         </section>
       </main>

@@ -8,7 +8,7 @@ export const IMG_WORK_FLYER = '/src/assets/images/work_flyer_festival_1795755717
 export const IMG_WORK_COMMERCIAL = '/src/assets/images/work_video_commercial_1795755717200.jpg';
 
 export const SITE_CONFIG = {
-  nombre: '[TU NOMBRE]',
+  nombre: 'Luis Sandoval',
   rol: '[CREADOR MULTIMEDIA Y DISEÑADOR]',
   adminEmail: 'chat.gpt.sandoval@gmail.com',
   whatsappUrl: 'https://wa.me/[TU NÚMERO CON CÓDIGO DE PAÍS]',

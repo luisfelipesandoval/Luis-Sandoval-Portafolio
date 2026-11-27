@@ -275,49 +275,23 @@ export const AdminPage: React.FC = () => {
     );
   }
 
-  // Pantalla de acceso restringido al administrador (o mensaje "Sin acceso" si entra otra cuenta)
+  // Si no hay sesión iniciada, /admin muestra solo el botón "Iniciar sesión con Google".
+  // Si la cuenta no es la autorizada, muestra "Sin acceso" y cierra la sesión.
   if (!isAdmin && !isLocalPreview) {
     return (
-      <div className="min-h-screen bg-[#050505] text-white flex flex-col items-center justify-center p-6">
-        <div className="max-w-md w-full border border-neutral-800 bg-[#0A0A0A] p-8 space-y-6">
-          <div className="space-y-2">
-            <p className="text-xs uppercase tracking-[0.2em] text-neutral-400">Panel de administración</p>
-            <h1 className="text-2xl font-semibold tracking-tight text-white">
-              {unauthorizedEmail ? 'Sin acceso' : 'Iniciar sesión'}
-            </h1>
-          </div>
-
-          {unauthorizedEmail ? (
-            <div className="border border-neutral-700 bg-neutral-950 p-4 space-y-2">
-              <p className="text-sm font-medium text-white">Sin acceso</p>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                La cuenta <span className="text-neutral-200">{unauthorizedEmail}</span> no tiene permisos de administrador. Se ha cerrado la sesión automáticamente.
-              </p>
-            </div>
-          ) : (
-            <p className="text-sm text-neutral-400 leading-relaxed">
-              Acceso exclusivo para la cuenta de Google autorizada ({ADMIN_EMAIL}) con correo verificado.
-            </p>
-          )}
-
-          <div className="space-y-3 pt-2">
-            <button
-              type="button"
-              onClick={signInAdmin}
-              className="w-full py-3 px-5 bg-white text-black text-sm font-medium hover:bg-neutral-200 transition-colors cursor-pointer"
-            >
-              Continuar con Google
-            </button>
-
-            <Link
-              to="/"
-              className="w-full py-2.5 px-5 border border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-600 text-xs font-medium flex items-center justify-center gap-2 transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Volver al portafolio público</span>
-            </Link>
-          </div>
-        </div>
+      <div className="min-h-screen bg-[#050505] text-white flex flex-col items-center justify-center p-6 gap-4">
+        {unauthorizedEmail && (
+          <p role="alert" className="text-sm font-medium text-neutral-300">
+            Sin acceso
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={signInAdmin}
+          className="py-3 px-6 bg-white text-black text-sm font-medium hover:bg-neutral-200 transition-colors cursor-pointer"
+        >
+          Iniciar sesión con Google
+        </button>
       </div>
     );
   }
