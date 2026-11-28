@@ -10,12 +10,20 @@ import { WorkViewerModal } from '../components/WorkViewerModal';
 
 export const ClientPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { clientes, trabajos } = usePortfolio();
+  const { clientes, trabajos, loading } = usePortfolio();
   const [tipoFilter, setTipoFilter] = useState<'todo' | 'video' | 'imagen'>('todo');
   const [activeWork, setActiveWork] = useState<Trabajo | null>(null);
   const [avatarError, setAvatarError] = useState(false);
 
   const cliente = clientes.find((c) => c.visible && c.slug === slug);
+
+  if (loading && !cliente) {
+    return (
+      <div className="min-h-screen bg-[#050505] text-white flex flex-col items-center justify-center p-6">
+        <div className="w-24 h-24 rounded-full bg-neutral-900 border border-neutral-800 animate-pulse" />
+      </div>
+    );
+  }
 
   if (!cliente) {
     return (

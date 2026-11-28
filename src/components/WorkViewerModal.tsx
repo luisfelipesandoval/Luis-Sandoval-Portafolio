@@ -11,9 +11,14 @@ import {
   VolumeX,
   Maximize,
   Minimize,
+  ArrowUpRight,
 } from 'lucide-react';
 import { Trabajo } from '../types/portfolio';
-import { formatVideoTime } from '../utils/portfolioLogic';
+import {
+  extractYouTubeId,
+  formatVideoTime,
+  isYouTubeShortsUrl,
+} from '../utils/portfolioLogic';
 import { resolvePlayableVideoUrl } from '../utils/demoVideoGenerator';
 
 interface WorkViewerModalProps {
@@ -52,6 +57,11 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
     setDuration(0);
   }, [trabajo]);
 
+  const youtubeId =
+    trabajo && trabajo.tipo === 'video' ? extractYouTubeId(trabajo.archivoUrl) : null;
+  const isShorts =
+    trabajo && trabajo.tipo === 'video' ? isYouTubeShortsUrl(trabajo.archivoUrl) : false;
+
   useEffect(() => {
     if (!trabajo) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -66,14 +76,14 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
           setIsZoomed(false);
           setCurrentImageIdx((prev) => (prev - 1 + imgs.length) % imgs.length);
         }
-      } else if (trabajo.tipo === 'video' && e.key === ' ') {
+      } else if (trabajo.tipo === 'video' && !youtubeId && e.key === ' ') {
         e.preventDefault();
         handleTogglePlay();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [trabajo, videoStarted, isPlaying]);
+  }, [trabajo, videoStarted, isPlaying, youtubeId]);
 
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -92,7 +102,7 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
 
   const activeImage = images[currentImageIdx] || images[0];
 
-  // El archivo de video se descarga únicamente cuando alguien toca play
+  // El archivo de video MP4 se descarga únicamente cuando alguien toca play
   const handleStartAndPlayVideo = async () => {
     if (isLoadingVideo) return;
     setIsLoadingVideo(true);
@@ -170,7 +180,7 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
       aria-label={`Visor: ${trabajo.titulo}`}
       className="fixed inset-0 z-50 bg-black/95 flex flex-col justify-between p-4 sm:p-6 overflow-y-auto"
       onContextMenu={(e) => {
-        if (trabajo.tipo === 'video') {
+        if (trabajo.tipo === 'video' && !youtubeId) {
           e.preventDefault();
         }
       }}
@@ -178,7 +188,7 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
       {/* Barra superior del visor */}
       <div className="flex items-center justify-between gap-4 border-b border-neutral-800 pb-4 shrink-0">
         <div className="flex items-center gap-3 text-xs text-neutral-400">
-          <span>{trabajo.tipo === 'video' ? 'Video' : 'Imagen'}</span>
+          <span>{youtubeId ? 'Video de YouTube' : trabajo.tipo === 'video' ? 'Video' : 'Imagen'}</span>
           {trabajo.tipo === 'imagen' && images.length > 1 && (
             <>
               <span aria-hidden="true">·</span>
@@ -190,6 +200,17 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
         </div>
 
         <div className="flex items-center gap-2">
+          {youtubeId && (
+            <a
+              href={`https://www.youtube.com/watch?v=${youtubeId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 border border-neutral-700 text-xs text-neutral-200 hover:border-white hover:text-white transition-colors inline-flex items-center gap-1.5"
+            >
+              <span>Ver en YouTube</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+          )}
           {trabajo.tipo === 'imagen' && (
             <button
               type="button"
@@ -212,7 +233,7 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
         </div>
       </div>
 
-      {/* Área central del medio (Imágenes o Video nativo) */}
+      {/* Área central del medio (Imágenes, Video de YouTube incrustado o Video MP4 nativo) */}
       <div className="relative flex-1 flex items-center justify-center my-4 min-h-[320px] select-none">
         {trabajo.tipo === 'imagen' ? (
           <div className="relative w-full h-full flex items-center justify-center">
@@ -267,15 +288,29 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
               </button>
             )}
           </div>
+        ) : youtubeId ? (
+          /* Reproductor de YouTube incrustado bajo demanda (solo se carga al abrir este visor) */
+          <div
+            className={`w-full ${
+              isShorts ? 'max-w-sm aspect-[9/16]' : 'max-w-4xl aspect-video'
+            } bg-black border border-neutral-800 overflow-hidden`}
+          >
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1`}
+              title={trabajo.titulo}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              className="w-full h-full border-0"
+            />
+          </div>
         ) : (
-          /* Reproductor de video propio con <video> nativo, preload="none", sin controles del navegador y clic derecho bloqueado */
+          /* Reproductor de video propio con <video> nativo para archivos MP4 directos */
           <div
             ref={playerContainerRef}
             onContextMenu={(e) => e.preventDefault()}
             className="w-full max-w-4xl flex flex-col items-center justify-center bg-[#050505] border border-neutral-800"
           >
             <div className="relative w-full flex items-center justify-center bg-black min-h-[280px] sm:min-h-[420px] max-h-[74vh] overflow-hidden">
-              {/* Elemento <video> nativo SIN atributo controls y con preload="none" */}
               <video
                 ref={videoRef}
                 src={videoStarted ? resolvedVideoSrc : undefined}
@@ -308,7 +343,6 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
                 className="max-h-[70vh] w-auto max-w-full object-contain cursor-pointer"
               />
 
-              {/* Capa de portada antes de tocar Play: garantiza que el video solo se descargue al tocar Play */}
               {(!videoStarted || !isPlaying) && (
                 <button
                   type="button"
@@ -328,7 +362,6 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
               )}
             </div>
 
-            {/* Controles propios y minimalistas: play/pausa, barra de progreso, tiempo, silencio y pantalla completa */}
             <div
               onContextMenu={(e) => e.preventDefault()}
               className="w-full px-4 py-3 bg-[#0A0A0A] border-t border-neutral-800 flex items-center gap-3 sm:gap-4"

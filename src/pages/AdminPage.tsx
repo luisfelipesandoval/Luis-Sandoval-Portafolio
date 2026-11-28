@@ -23,6 +23,8 @@ import {
   Trabajo,
 } from '../types/portfolio';
 import {
+  extractYouTubeId,
+  getYouTubeThumbnailUrl,
   parseMultilineUrls,
   slugify,
   validateCategoriaInput,
@@ -153,8 +155,12 @@ export const AdminPage: React.FC = () => {
 
     const parsedUrls = parseMultilineUrls(trabArchivoRaw);
     const primaryUrl = parsedUrls[0];
+    const ytId = trabTipo === 'video' ? extractYouTubeId(primaryUrl) : null;
+    const ytThumb = ytId ? getYouTubeThumbnailUrl(ytId) : '';
     const effectivePortada =
-      trabTipo === 'video' ? trabPortadaUrl.trim() : trabPortadaUrl.trim() || primaryUrl;
+      trabTipo === 'video'
+        ? trabPortadaUrl.trim() || ytThumb
+        : trabPortadaUrl.trim() || primaryUrl;
 
     await saveTrabajo({
       id: editingTrabajoId || undefined,
@@ -480,7 +486,7 @@ export const AdminPage: React.FC = () => {
               <div className="space-y-1.5">
                 <label htmlFor="trab-archivo" className="block text-xs text-neutral-300">
                   {trabTipo === 'video'
-                    ? 'Enlace del archivo (.mp4 directo)'
+                    ? 'Enlace del video (YouTube o .mp4 directo)'
                     : 'Enlaces de imagen (uno por línea para galería)'}
                 </label>
                 {trabTipo === 'video' ? (
@@ -489,7 +495,7 @@ export const AdminPage: React.FC = () => {
                     type="text"
                     value={trabArchivoRaw}
                     onChange={(e) => setTrabArchivoRaw(e.target.value)}
-                    placeholder="https://res.cloudinary.com/.../video.mp4"
+                    placeholder="https://www.youtube.com/watch?v=... o https://res.cloudinary.com/.../video.mp4"
                     className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-white"
                   />
                 ) : (
@@ -509,7 +515,9 @@ export const AdminPage: React.FC = () => {
               <div className="space-y-1.5">
                 <label htmlFor="trab-portada" className="block text-xs text-neutral-300">
                   Enlace de la imagen de portada{' '}
-                  {trabTipo === 'video' ? '(obligatorio para videos)' : '(opcional)'}
+                  {trabTipo === 'video'
+                    ? '(obligatorio para .mp4, automático en YouTube si se deja vacío)'
+                    : '(opcional)'}
                 </label>
                 <input
                   id="trab-portada"

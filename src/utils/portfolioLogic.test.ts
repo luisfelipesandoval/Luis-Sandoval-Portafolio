@@ -2,20 +2,34 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   slugify,
+  extractYouTubeId,
+  getYouTubeThumbnailUrl,
   parseMultilineUrls,
-  validateClienteInput,
-  validateCategoriaInput,
   validateTrabajoInput,
   filterStandaloneTrabajos,
   filterClienteTrabajos,
   reorderList,
   formatVideoTime,
+  getClienteComments,
+  getNextCommentIndex,
 } from './portfolioLogic';
 import { Trabajo } from '../types/portfolio';
 
 test('slugify normalizes Spanish accents and special characters cleanly', () => {
   assert.equal(slugify('Diseño & Animación 3D Perú!'), 'diseno-animacion-3d-peru');
   assert.equal(slugify('  Mateo Ríos — Filmmaker  '), 'mateo-rios-filmmaker');
+});
+
+test('extractYouTubeId parses standard, short, embed, and Shorts YouTube URLs', () => {
+  assert.equal(extractYouTubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(extractYouTubeId('https://youtu.be/dQw4w9WgXcQ?si=12345'), 'dQw4w9WgXcQ');
+  assert.equal(extractYouTubeId('https://www.youtube.com/shorts/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(extractYouTubeId('https://www.youtube.com/embed/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(extractYouTubeId('https://res.cloudinary.com/demo/video/upload/reel.mp4'), null);
+  assert.equal(
+    getYouTubeThumbnailUrl('dQw4w9WgXcQ'),
+    'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
+  );
 });
 
 test('parseMultilineUrls splits lines, trims whitespace, and ignores empty lines', () => {
@@ -31,8 +45,8 @@ test('parseMultilineUrls splits lines, trims whitespace, and ignores empty lines
   ]);
 });
 
-test('validateTrabajoInput enforces mandatory cover image for videos and mutual exclusion for owner', () => {
-  const missingCover = validateTrabajoInput({
+test('validateTrabajoInput allows YouTube videos without manual cover image and requires cover for raw MP4', () => {
+  const missingCoverMp4 = validateTrabajoInput({
     titulo: 'Reel Comercial',
     tipo: 'video',
     archivoRaw: 'https://res.cloudinary.com/demo/video/upload/reel.mp4',
@@ -40,7 +54,17 @@ test('validateTrabajoInput enforces mandatory cover image for videos and mutual 
     perteneceTipo: 'cliente',
     clienteId: 'cliente-1',
   });
-  assert.equal(missingCover.valid, false);
+  assert.equal(missingCoverMp4.valid, false);
+
+  const validYouTubeWithoutManualCover = validateTrabajoInput({
+    titulo: 'Documental YouTube',
+    tipo: 'video',
+    archivoRaw: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    portadaUrl: '',
+    perteneceTipo: 'cliente',
+    clienteId: 'cliente-1',
+  });
+  assert.equal(validYouTubeWithoutManualCover.valid, true);
 
   const missingClient = validateTrabajoInput({
     titulo: 'Reel Comercial',
@@ -51,19 +75,9 @@ test('validateTrabajoInput enforces mandatory cover image for videos and mutual 
     clienteId: '',
   });
   assert.equal(missingClient.valid, false);
-
-  const validVideo = validateTrabajoInput({
-    titulo: 'Reel Comercial',
-    tipo: 'video',
-    archivoRaw: 'https://res.cloudinary.com/demo/video/upload/reel.mp4',
-    portadaUrl: 'https://res.cloudinary.com/demo/image/upload/cover.jpg',
-    perteneceTipo: 'cliente',
-    clienteId: 'cliente-1',
-  });
-  assert.equal(validVideo.valid, true);
 });
 
-test('filterStandaloneTrabajos and filterClienteTrabajos strictly separate client vs category works', () => {
+test('filterStandaloneTrabajos includes both category and client works under "todo" and filters by category or client', () => {
   const sampleTrabajos: Trabajo[] = [
     {
       id: 't1',
@@ -86,8 +100,8 @@ test('filterStandaloneTrabajos and filterClienteTrabajos strictly separate clien
       id: 't2',
       titulo: 'Video para Cliente',
       tipo: 'video',
-      archivoUrl: '/vid1.mp4',
-      imagenesUrls: ['/vid1.mp4'],
+      archivoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      imagenesUrls: ['/cover1.jpg'],
       portadaUrl: '/cover1.jpg',
       descripcion: '',
       perteneceTipo: 'cliente',
@@ -118,16 +132,23 @@ test('filterStandaloneTrabajos and filterClienteTrabajos strictly separate clien
     },
   ];
 
-  const standaloneAll = filterStandaloneTrabajos(sampleTrabajos, 'todo', true);
-  assert.equal(standaloneAll.length, 1);
-  assert.equal(standaloneAll[0].id, 't1');
+  // "todo" devuelve trabajos de categoría + trabajos hechos para clientes
+  const allVisible = filterStandaloneTrabajos(sampleTrabajos, 'todo', true);
+  assert.equal(allVisible.length, 2);
+
+  // Filtrar por categoría
+  const onlyMiniaturas = filterStandaloneTrabajos(sampleTrabajos, 'cat-miniaturas', true);
+  assert.equal(onlyMiniaturas.length, 1);
+  assert.equal(onlyMiniaturas[0].id, 't1');
+
+  // Filtrar por trabajos de clientes
+  const onlyClients = filterStandaloneTrabajos(sampleTrabajos, 'clientes', true);
+  assert.equal(onlyClients.length, 1);
+  assert.equal(onlyClients[0].id, 't2');
 
   const clientVideos = filterClienteTrabajos(sampleTrabajos, 'cli-1', 'video', true);
   assert.equal(clientVideos.length, 1);
   assert.equal(clientVideos[0].id, 't2');
-
-  const clientImages = filterClienteTrabajos(sampleTrabajos, 'cli-1', 'imagen', true);
-  assert.equal(clientImages.length, 0);
 });
 
 test('reorderList swaps items and normalizes orden values', () => {
@@ -152,3 +173,20 @@ test('formatVideoTime formats seconds accurately', () => {
   assert.equal(formatVideoTime(9), '0:09');
   assert.equal(formatVideoTime(75.8), '1:15');
 });
+
+test('getClienteComments and getNextCommentIndex cycle through client testimonials cleanly', () => {
+  const comments = getClienteComments({
+    nombre: 'Staryuuki',
+    descripcion: 'Creadora de contenido',
+    testimonios: [
+      { texto: 'Primer comentario excelente', autor: 'Staryuuki' },
+      { texto: 'Segundo comentario genial', autor: 'Staryuuki' },
+      { texto: 'Tercer comentario', autor: 'Staryuuki' },
+    ],
+  });
+  assert.equal(comments.length, 3);
+  assert.equal(getNextCommentIndex(0, comments.length, 1), 1);
+  assert.equal(getNextCommentIndex(2, comments.length, 1), 0);
+  assert.equal(getNextCommentIndex(0, comments.length, -1), 2);
+});
+

@@ -30,11 +30,11 @@ export const INITIAL_CLIENTES: Cliente[] = [
     descripcion: 'Creador de documentales tecnológicos y ensayos visuales en YouTube con más de 1.4M de suscriptores.',
     testimonios: [
       {
-        texto: 'Desde que trabajamos juntos en las miniaturas y la edición de retención, el CTR del canal subió del 5.2% al 11.4% en tres meses.',
-        autor: 'Mateo Ríos — Director del canal',
+        texto: 'El CTR del canal subió del 5.2% al 11.4% en tres meses con sus miniaturas y edición.',
+        autor: 'Mateo Ríos',
       },
       {
-        texto: 'Entiende exactamente el ritmo narrativo y entrega cada pieza lista para publicar sin revisiones interminables.',
+        texto: 'Entiende el ritmo narrativo al segundo y entrega todo listo para publicar.',
         autor: 'Equipo de Producción',
       },
     ],
@@ -52,14 +52,40 @@ export const INITIAL_CLIENTES: Cliente[] = [
     descripcion: 'Productora de música electrónica y sello independiente especializado en eventos audiovisuales y lanzamientos en vinilo.',
     testimonios: [
       {
-        texto: 'La identidad visual de nuestra gira y los teasers promocionales agotaron las entradas en 48 horas.',
-        autor: 'Valeria Kohl — Fundadora',
+        texto: 'La identidad visual de nuestra gira y los teasers agotaron las entradas en 48 horas.',
+        autor: 'Valeria Kohl',
+      },
+      {
+        texto: 'Una estética impecable que elevó toda la campaña del festival.',
+        autor: 'Nocturna Records',
       },
     ],
     visible: true,
     orden: 2,
     createdAt: 1710000002000,
     updatedAt: 1710000002000,
+  },
+  {
+    id: 'cli-aurora-audio',
+    nombre: 'Aurora Audio Lab',
+    slug: 'aurora-audio-lab',
+    fotoUrl: IMG_WORK_COMMERCIAL,
+    perfilUrl: 'https://behance.net/',
+    descripcion: 'Marca de hardware acústico y auriculares de estudio de alta fidelidad.',
+    testimonios: [
+      {
+        texto: 'El spot 3D superó el millón de reproducciones orgánicas en la primera semana de lanzamiento.',
+        autor: 'Dirección de Marketing — Aurora',
+      },
+      {
+        texto: 'Calidad de estudio internacional y comunicación súper rápida.',
+        autor: 'Carlos Méndez',
+      },
+    ],
+    visible: true,
+    orden: 3,
+    createdAt: 1710000003000,
+    updatedAt: 1710000003000,
   },
 ];
 
@@ -94,7 +120,7 @@ export const INITIAL_CATEGORIAS: Categoria[] = [
 ];
 
 export const INITIAL_TRABAJOS: Trabajo[] = [
-  // Trabajos sin cliente (Sección "Más trabajos")
+  // Trabajos por categoría
   {
     id: 'trab-miniatura-cyber',
     titulo: 'Miniatura Key Art: The Rise of the Cyber Metropolis',
@@ -147,21 +173,21 @@ export const INITIAL_TRABAJOS: Trabajo[] = [
     updatedAt: 1710000003000,
   },
 
-  // Trabajos para Cliente 1: Mateo Ríos
+  // Trabajos para Cliente 1: Mateo Ríos (incluye video de YouTube incrustado y MP4)
   {
-    id: 'trab-mateo-docu-video',
-    titulo: 'Intro & Ensayo Visual: El Futuro de las Ciudades IA',
+    id: 'trab-mateo-youtube-docu',
+    titulo: 'Documental Completo en YouTube: Cyber Metropolis (Edición & Post)',
     tipo: 'video',
-    archivoUrl: 'synthetic-demo://cyber-docu-horizontal.mp4',
+    archivoUrl: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
     imagenesUrls: [IMG_WORK_DOCU],
     portadaUrl: IMG_WORK_DOCU,
-    descripcion: 'Edición documental dinámica, motion graphics 3D y corrección de color cinematográfica (4K 60fps).',
+    descripcion: 'Edición integral para YouTube, diseño de sonido, gráficos animados y retención de audiencia.',
     perteneceTipo: 'cliente',
     clienteId: 'cli-mateo-rios',
     categoriaId: '',
     visible: true,
     destacado: true,
-    orden: 1,
+    orden: 4,
     createdAt: 1710000004000,
     updatedAt: 1710000004000,
   },
@@ -178,7 +204,7 @@ export const INITIAL_TRABAJOS: Trabajo[] = [
     categoriaId: '',
     visible: true,
     destacado: false,
-    orden: 2,
+    orden: 5,
     createdAt: 1710000005000,
     updatedAt: 1710000005000,
   },
@@ -197,7 +223,7 @@ export const INITIAL_TRABAJOS: Trabajo[] = [
     categoriaId: '',
     visible: true,
     destacado: true,
-    orden: 1,
+    orden: 6,
     createdAt: 1710000006000,
     updatedAt: 1710000006000,
   },
@@ -214,8 +240,27 @@ export const INITIAL_TRABAJOS: Trabajo[] = [
     categoriaId: '',
     visible: true,
     destacado: true,
-    orden: 2,
+    orden: 7,
     createdAt: 1710000007000,
     updatedAt: 1710000007000,
+  },
+
+  // Trabajo para Cliente 3: Aurora Audio Lab
+  {
+    id: 'trab-aurora-youtube-launch',
+    titulo: 'Keynote & Reveal en YouTube: Aurora Studio Series',
+    tipo: 'video',
+    archivoUrl: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+    imagenesUrls: [IMG_WORK_COMMERCIAL],
+    portadaUrl: IMG_WORK_COMMERCIAL,
+    descripcion: 'Producción audiovisual y renderizado de producto para presentación oficial en YouTube.',
+    perteneceTipo: 'cliente',
+    clienteId: 'cli-aurora-audio',
+    categoriaId: '',
+    visible: true,
+    destacado: true,
+    orden: 8,
+    createdAt: 1710000008000,
+    updatedAt: 1710000008000,
   },
 ];

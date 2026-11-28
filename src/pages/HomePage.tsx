@@ -1,18 +1,35 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowUpRight, MessageCircle } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  MessageCircle,
+  MessageSquareQuote,
+} from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 import { SITE_CONFIG } from '../data/seedData';
-import { Trabajo } from '../types/portfolio';
-import { filterStandaloneTrabajos } from '../utils/portfolioLogic';
+import { Cliente, Trabajo } from '../types/portfolio';
+import {
+  filterStandaloneTrabajos,
+  getClienteComments,
+  getNextCommentIndex,
+} from '../utils/portfolioLogic';
 import { WorkCard } from '../components/WorkCard';
 import { WorkViewerModal } from '../components/WorkViewerModal';
 
 export const HomePage: React.FC = () => {
-  const { clientes, categorias, trabajos } = usePortfolio();
-  const [selectedCategoriaId, setSelectedCategoriaId] = useState<string>('todo');
+  const { clientes, categorias, trabajos, loading } = usePortfolio();
+  const [selectedFilterId, setSelectedFilterId] = useState<string>('todo');
   const [activeWork, setActiveWork] = useState<Trabajo | null>(null);
   const [avatarErrors, setAvatarErrors] = useState<Record<string, boolean>>({});
+  const [hoveredCardKey, setHoveredCardKey] = useState<string | null>(null);
+  const [hoveredClienteId, setHoveredClienteId] = useState<string | null>(null);
+  const [activeCommentByCliente, setActiveCommentByCliente] = useState<Record<string, number>>({});
+  const [isCarouselInteracting, setIsCarouselInteracting] = useState(false);
+  const [isCarouselHovered, setIsCarouselHovered] = useState(false);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
 
   const visibleClientes = clientes
     .filter((c) => c.visible)
@@ -22,9 +39,80 @@ export const HomePage: React.FC = () => {
     .filter((cat) => cat.visible)
     .sort((a, b) => a.orden - b.orden || a.createdAt - b.createdAt);
 
-  const standaloneTrabajos = filterStandaloneTrabajos(trabajos, selectedCategoriaId, true);
+  const displayedTrabajos = filterStandaloneTrabajos(trabajos, selectedFilterId, true);
 
   const categoriaNameMap = new Map(visibleCategorias.map((c) => [c.id, c.nombre]));
+  const clienteMap = new Map<string, Cliente>(visibleClientes.map((c) => [c.id, c]));
+
+  // Triplicamos la lista cuando hay más de 1 cliente para lograr un desplazamiento continuo e infinito
+  const carouselClientes =
+    visibleClientes.length > 1
+      ? [...visibleClientes, ...visibleClientes, ...visibleClientes]
+      : visibleClientes;
+
+  const isCarouselPaused =
+    isCarouselHovered || hoveredCardKey !== null || isCarouselInteracting;
+
+  // Movimiento continuo y automático del carrusel de clientes
+  useEffect(() => {
+    const container = carouselRef.current;
+    if (!container || visibleClientes.length <= 1) return;
+
+    let animationFrameId: number;
+    let accumulatedScroll = container.scrollLeft;
+
+    const step = () => {
+      if (!isCarouselPaused && container) {
+        accumulatedScroll += 0.55;
+        const singleSetWidth = container.scrollWidth / 3;
+        if (singleSetWidth > 0 && accumulatedScroll >= singleSetWidth) {
+          accumulatedScroll -= singleSetWidth;
+        }
+        container.scrollLeft = accumulatedScroll;
+      } else if (container) {
+        accumulatedScroll = container.scrollLeft;
+      }
+      animationFrameId = window.requestAnimationFrame(step);
+    };
+
+    animationFrameId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(animationFrameId);
+  }, [visibleClientes.length, isCarouselPaused]);
+
+  // Rotación automática al siguiente comentario cada 4 segundos mientras el cursor está sobre un cliente
+  useEffect(() => {
+    if (!hoveredClienteId) return;
+    const targetCliente = visibleClientes.find((c) => c.id === hoveredClienteId);
+    if (!targetCliente) return;
+    const comments = getClienteComments(targetCliente);
+    if (comments.length <= 1) return;
+
+    const timer = window.setInterval(() => {
+      setActiveCommentByCliente((prev) => {
+        const currentIdx = prev[hoveredClienteId] ?? 0;
+        return {
+          ...prev,
+          [hoveredClienteId]: getNextCommentIndex(currentIdx, comments.length, 1),
+        };
+      });
+    }, 4000);
+
+    return () => window.clearInterval(timer);
+  }, [hoveredClienteId, visibleClientes]);
+
+  const handleAdvanceComment = (clienteId: string, totalComments: number, targetIdx?: number) => {
+    setActiveCommentByCliente((prev) => {
+      const currentIdx = prev[clienteId] ?? 0;
+      const nextIdx =
+        typeof targetIdx === 'number' && targetIdx !== currentIdx
+          ? targetIdx
+          : getNextCommentIndex(currentIdx, totalComments, 1);
+      return {
+        ...prev,
+        [clienteId]: nextIdx,
+      };
+    });
+  };
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -33,9 +121,21 @@ export const HomePage: React.FC = () => {
     }
   };
 
+  const scrollCarousel = (direction: 'left' | 'right') => {
+    const container = carouselRef.current;
+    if (!container) return;
+    setIsCarouselInteracting(true);
+    const scrollAmount = Math.max(container.clientWidth * 0.45, 220);
+    container.scrollBy({
+      left: direction === 'left' ? -scrollAmount : scrollAmount,
+      behavior: 'smooth',
+    });
+    window.setTimeout(() => setIsCarouselInteracting(false), 700);
+  };
+
   return (
     <div className="min-h-screen bg-[#050505] text-white flex flex-col">
-      {/* Top Bar Contract: 3 zonas limpias sin enlaces a /admin */}
+      {/* Top Bar Contract: 3 zonas limpias */}
       <header className="sticky top-0 z-30 bg-[#050505]/90 backdrop-blur-md border-b border-neutral-900">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
           <a
@@ -123,71 +223,244 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
 
-        {/* 2. SECCIÓN "CLIENTES" */}
+        {/* 2. SECCIÓN "CLIENTES" (Carrusel en movimiento con comentario compacto e iconos de comentarios) */}
         <section
           id="clientes"
-          className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 border-b border-neutral-900"
+          className="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 border-b border-neutral-900"
         >
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 sm:mb-14">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
             <div className="space-y-2">
               <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white">
                 Clientes
               </h2>
               <p className="text-sm text-neutral-400">
-                Toca el perfil de cada cliente para ver sus testimonios y trabajos realizados.
+                Pasa el cursor sobre un cliente para leer sus comentarios o toca los iconos para cambiar de testimonio.
               </p>
             </div>
-            <span className="text-xs text-neutral-400 tabular-nums">
-              {visibleClientes.length} {visibleClientes.length === 1 ? 'cliente' : 'clientes'}
-            </span>
+
+            <div className="flex items-center gap-3 self-start sm:self-end">
+              <span className="text-xs text-neutral-400 tabular-nums mr-1">
+                {visibleClientes.length} {visibleClientes.length === 1 ? 'cliente' : 'clientes'}
+              </span>
+              <button
+                type="button"
+                onClick={() => scrollCarousel('left')}
+                aria-label="Desplazar clientes a la izquierda"
+                className="p-2.5 border border-neutral-800 text-neutral-300 hover:border-white hover:text-white transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollCarousel('right')}
+                aria-label="Desplazar clientes a la derecha"
+                className="p-2.5 border border-neutral-800 text-neutral-300 hover:border-white hover:text-white transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          {visibleClientes.length === 0 ? (
+          {loading && visibleClientes.length === 0 ? (
+            <div className="flex items-start gap-8 sm:gap-10 overflow-hidden pt-16 pb-8 px-6 sm:px-8 -mx-4 sm:-mx-6">
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <div
+                  key={idx}
+                  className="shrink-0 w-44 sm:w-48 flex flex-col items-center space-y-3 animate-pulse"
+                >
+                  <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-neutral-900 border border-neutral-800" />
+                  <div className="h-4 w-24 bg-neutral-900" />
+                  <div className="h-3 w-16 bg-neutral-900" />
+                </div>
+              ))}
+            </div>
+          ) : visibleClientes.length === 0 ? (
             <div className="border border-neutral-900 bg-[#0A0A0A] p-10 text-center text-neutral-400 text-sm">
               Aún no hay clientes visibles publicados.
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6 sm:gap-10">
-              {visibleClientes.map((cliente) => {
+            <div
+              ref={carouselRef}
+              aria-label="Carrusel de clientes en movimiento"
+              onMouseEnter={() => setIsCarouselHovered(true)}
+              onMouseLeave={() => {
+                setIsCarouselHovered(false);
+                setHoveredCardKey(null);
+                setHoveredClienteId(null);
+              }}
+              className="flex items-start gap-8 sm:gap-10 overflow-x-auto no-scrollbar pt-16 pb-8 px-6 sm:px-8 -mx-4 sm:-mx-6"
+            >
+              {carouselClientes.map((cliente, idx) => {
+                const cardKey = `${cliente.id}-${idx}`;
                 const hasError = avatarErrors[cliente.id];
+                const isHovered = hoveredCardKey === cardKey;
+                const comments = getClienteComments(cliente);
+                const activeIdx =
+                  comments.length > 0
+                    ? (activeCommentByCliente[cliente.id] ?? 0) % comments.length
+                    : 0;
+                const activeComment = comments[activeIdx];
+
+                // Posiciones de los pequeños iconos de comentarios alrededor del círculo (sin texto)
+                const iconPositions = [
+                  '-left-1.5 top-3 delay-75',
+                  '-right-1.5 top-4 delay-100',
+                  '-left-1 bottom-3 delay-150',
+                  '-right-1 bottom-4 delay-200',
+                ];
+
+                // Otros comentarios representados únicamente por iconos pequeños
+                const otherCommentIndices = comments
+                  .map((_, i) => i)
+                  .filter((i) => i !== activeIdx)
+                  .slice(0, 4);
+
                 return (
-                  <Link
-                    key={cliente.id}
-                    to={`/cliente/${cliente.slug}`}
-                    aria-label={`Ver cliente ${cliente.nombre}`}
-                    className="group flex flex-col items-center text-center space-y-4 focus-visible:outline-none"
+                  <div
+                    key={cardKey}
+                    onMouseEnter={() => {
+                      setHoveredCardKey(cardKey);
+                      setHoveredClienteId(cliente.id);
+                    }}
+                    className="group relative shrink-0 w-44 sm:w-48 flex flex-col items-center text-center space-y-3 hover:z-30"
                   >
-                    <div className="w-28 h-28 sm:w-36 sm:h-36 md:w-40 md:h-40 rounded-full overflow-hidden border border-neutral-800 group-hover:border-white group-focus-visible:border-white transition-colors duration-300 bg-neutral-950 shrink-0">
-                      {!hasError && cliente.fotoUrl ? (
-                        <img
-                          src={cliente.fotoUrl}
-                          alt={cliente.nombre}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setAvatarErrors((prev) => ({ ...prev, [cliente.id]: true }))
-                          }
-                          className="w-full h-full object-cover grayscale group-hover:grayscale-0 group-active:grayscale-0 group-focus-visible:grayscale-0 transition-all duration-500 ease-out group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-2xl font-semibold text-neutral-400">
-                          {cliente.nombre.charAt(0).toUpperCase()}
+                    {/* Contenedor de la foto + comentario principal compacto + iconos de comentarios */}
+                    <div className="relative flex items-center justify-center pt-2">
+                      {/* Comentario principal compacto con tamaño fijo y texto en movimiento */}
+                      {activeComment && (
+                        <div
+                          aria-hidden={!isHovered}
+                          className={`absolute -top-11 left-1/2 -translate-x-1/2 z-30 w-40 sm:w-44 pb-2 transition-all duration-200 ease-out ${
+                            isHovered
+                              ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
+                              : 'opacity-0 translate-y-2 scale-90 pointer-events-none'
+                          }`}
+                        >
+                          <div className="border border-white/80 bg-[#080808]/95 px-2.5 py-1.5 text-left shadow-xl">
+                            <div className="flex items-center justify-between gap-1 mb-0.5">
+                              <span className="inline-flex items-center gap-1 text-[9px] text-neutral-400 truncate">
+                                <MessageSquareQuote className="w-2.5 h-2.5 text-white shrink-0" />
+                                <span className="truncate">
+                                  {activeComment.autor || cliente.nombre}
+                                </span>
+                                {comments.length > 1 && (
+                                  <span
+                                    data-testid={`comment-counter-${cardKey}`}
+                                    className="tabular-nums text-neutral-400"
+                                  >
+                                    ({activeIdx + 1}/{comments.length})
+                                  </span>
+                                )}
+                              </span>
+
+                              {comments.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleAdvanceComment(cliente.id, comments.length);
+                                  }}
+                                  aria-label="Siguiente comentario"
+                                  title="Siguiente comentario"
+                                  className="p-0.5 text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer shrink-0"
+                                >
+                                  <ChevronRight className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
+
+                            {/* Recuadro predeterminado donde el texto se desplaza suavemente para leerse completo */}
+                            <div className="w-full overflow-hidden whitespace-nowrap">
+                              <div
+                                key={`${cliente.id}-${activeIdx}`}
+                                className="animate-comment-ticker text-[10px] sm:text-[11px] text-neutral-100 leading-tight"
+                              >
+                                <span className="pr-8">“{activeComment.texto}”</span>
+                                <span className="pr-8" aria-hidden="true">
+                                  “{activeComment.texto}”
+                                </span>
+                              </div>
+                            </div>
+                          </div>
                         </div>
                       )}
+
+                      {/* Iconos pequeños de comentarios (sin texto): al hacer clic, muestran el siguiente comentario */}
+                      {otherCommentIndices.map((commentIdx, badgePosIdx) => (
+                        <button
+                          key={commentIdx}
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleAdvanceComment(cliente.id, comments.length, commentIdx);
+                          }}
+                          aria-label={`Ver comentario ${commentIdx + 1}`}
+                          title={`Ver comentario ${commentIdx + 1}`}
+                          className={`absolute z-30 w-6 h-6 rounded-full border border-white/75 bg-[#080808]/95 text-white hover:bg-white hover:text-black flex items-center justify-center shadow-md transition-all duration-200 cursor-pointer ${
+                            iconPositions[badgePosIdx] || iconPositions[0]
+                          } ${
+                            isHovered
+                              ? 'opacity-100 scale-100 pointer-events-auto'
+                              : 'opacity-0 scale-50 pointer-events-none'
+                          }`}
+                        >
+                          <MessageCircle className="w-3 h-3" />
+                        </button>
+                      ))}
+
+                      {/* Foto circular del cliente (escala de grises a color al pasar el mouse) */}
+                      <Link
+                        to={`/cliente/${cliente.slug}`}
+                        aria-label={`Ver cliente ${cliente.nombre}`}
+                        onFocus={() => {
+                          setHoveredCardKey(cardKey);
+                          setHoveredClienteId(cliente.id);
+                        }}
+                        className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden border border-neutral-800 group-hover:border-white focus-visible:border-white transition-all duration-300 bg-neutral-950 shrink-0 block"
+                      >
+                        {!hasError && cliente.fotoUrl ? (
+                          <img
+                            src={cliente.fotoUrl}
+                            alt={cliente.nombre}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setAvatarErrors((prev) => ({ ...prev, [cliente.id]: true }))
+                            }
+                            className="w-full h-full object-cover grayscale group-hover:grayscale-0 group-active:grayscale-0 transition-all duration-500 ease-out group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-2xl font-semibold text-neutral-400">
+                            {cliente.nombre.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                      </Link>
                     </div>
-                    <div className="space-y-1">
+
+                    <Link
+                      to={`/cliente/${cliente.slug}`}
+                      className="space-y-0.5 pt-0.5 block focus-visible:outline-none"
+                    >
                       <h3 className="text-sm sm:text-base font-medium text-neutral-200 group-hover:text-white transition-colors">
                         {cliente.nombre}
                       </h3>
-                    </div>
-                  </Link>
+                      {comments.length > 0 && (
+                        <p className="text-[11px] text-neutral-400">
+                          {comments.length}{' '}
+                          {comments.length === 1 ? 'comentario' : 'comentarios'}
+                        </p>
+                      )}
+                    </Link>
+                  </div>
                 );
               })}
             </div>
           )}
         </section>
 
-        {/* 3. SECCIÓN "MÁS TRABAJOS" (Trabajos que no pertenecen a ningún cliente) */}
+        {/* 3. SECCIÓN "MÁS TRABAJOS" (Incluye trabajos independientes, trabajos hechos para clientes y acceso a clientes) */}
         <section
           id="mas-trabajos"
           className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 border-b border-neutral-900"
@@ -199,28 +472,28 @@ export const HomePage: React.FC = () => {
                   Más trabajos
                 </h2>
                 <p className="text-sm text-neutral-400">
-                  Proyectos independientes, miniaturas, flyers y piezas audiovisuales.
+                  Explora proyectos por categoría, producciones en YouTube, videos y trabajos realizados para clientes.
                 </p>
               </div>
               <span className="text-xs text-neutral-400 tabular-nums">
-                {standaloneTrabajos.length}{' '}
-                {standaloneTrabajos.length === 1 ? 'trabajo' : 'trabajos'}
+                {displayedTrabajos.length}{' '}
+                {displayedTrabajos.length === 1 ? 'trabajo' : 'trabajos'}
               </span>
             </div>
 
-            {/* Filtros por categoría */}
+            {/* Filtros por categoría y por clientes */}
             <div
               role="tablist"
-              aria-label="Filtrar trabajos por categoría"
+              aria-label="Filtrar trabajos por categoría o cliente"
               className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar"
             >
               <button
                 type="button"
                 role="tab"
-                aria-selected={selectedCategoriaId === 'todo'}
-                onClick={() => setSelectedCategoriaId('todo')}
+                aria-selected={selectedFilterId === 'todo'}
+                onClick={() => setSelectedFilterId('todo')}
                 className={`px-4 py-2 text-xs sm:text-sm font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  selectedCategoriaId === 'todo'
+                  selectedFilterId === 'todo'
                     ? 'bg-white text-black border-white'
                     : 'bg-transparent text-neutral-300 border-neutral-800 hover:border-neutral-500 hover:text-white'
                 }`}
@@ -228,15 +501,29 @@ export const HomePage: React.FC = () => {
                 Todo
               </button>
 
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedFilterId === 'clientes'}
+                onClick={() => setSelectedFilterId('clientes')}
+                className={`px-4 py-2 text-xs sm:text-sm font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  selectedFilterId === 'clientes'
+                    ? 'bg-white text-black border-white'
+                    : 'bg-transparent text-neutral-300 border-neutral-800 hover:border-neutral-500 hover:text-white'
+                }`}
+              >
+                Trabajos de clientes
+              </button>
+
               {visibleCategorias.map((cat) => {
-                const isSelected = selectedCategoriaId === cat.id;
+                const isSelected = selectedFilterId === cat.id;
                 return (
                   <button
                     key={cat.id}
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    onClick={() => setSelectedCategoriaId(cat.id)}
+                    onClick={() => setSelectedFilterId(cat.id)}
                     className={`px-4 py-2 text-xs sm:text-sm font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isSelected
                         ? 'bg-white text-black border-white'
@@ -247,23 +534,116 @@ export const HomePage: React.FC = () => {
                   </button>
                 );
               })}
+
+              {visibleClientes.map((cli) => {
+                const filterKey = `cliente:${cli.id}`;
+                const isSelected = selectedFilterId === filterKey;
+                return (
+                  <button
+                    key={filterKey}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setSelectedFilterId(filterKey)}
+                    className={`px-4 py-2 text-xs sm:text-sm font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      isSelected
+                        ? 'bg-white text-black border-white'
+                        : 'bg-transparent text-neutral-300 border-neutral-800 hover:border-neutral-500 hover:text-white'
+                    }`}
+                  >
+                    {cli.nombre}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {standaloneTrabajos.length === 0 ? (
+          {loading && displayedTrabajos.length === 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  className="border border-neutral-900 bg-[#0A0A0A] animate-pulse"
+                >
+                  <div className="aspect-video bg-neutral-900" />
+                  <div className="p-4 space-y-2">
+                    <div className="h-3 w-24 bg-neutral-900" />
+                    <div className="h-4 w-40 bg-neutral-900" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : displayedTrabajos.length === 0 ? (
             <div className="border border-neutral-900 bg-[#0A0A0A] p-12 text-center text-neutral-400 text-sm">
-              No hay trabajos en esta categoría por el momento.
+              No hay trabajos en este filtro por el momento.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {standaloneTrabajos.map((trabajo) => (
-                <WorkCard
-                  key={trabajo.id}
-                  trabajo={trabajo}
-                  subtitle={categoriaNameMap.get(trabajo.categoriaId)}
-                  onSelect={(t) => setActiveWork(t)}
-                />
-              ))}
+              {displayedTrabajos.map((trabajo) => {
+                const ownerCliente =
+                  trabajo.perteneceTipo === 'cliente'
+                    ? clienteMap.get(trabajo.clienteId)
+                    : undefined;
+                const subtitle = ownerCliente
+                  ? `Cliente: ${ownerCliente.nombre}`
+                  : categoriaNameMap.get(trabajo.categoriaId);
+
+                return (
+                  <WorkCard
+                    key={trabajo.id}
+                    trabajo={trabajo}
+                    subtitle={subtitle}
+                    onSelect={(t) => setActiveWork(t)}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          {/* Tarjetas rápidas de clientes destacados dentro de "Más trabajos" */}
+          {visibleClientes.length > 0 && (
+            <div className="mt-14 pt-10 border-t border-neutral-900 space-y-6">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-white">
+                  Clientes y colaboraciones destacadas
+                </h3>
+                <span className="text-xs text-neutral-400">Ver portafolio por cliente</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {visibleClientes.map((cli) => {
+                  const clientWorkCount = trabajos.filter(
+                    (t) => t.visible && t.perteneceTipo === 'cliente' && t.clienteId === cli.id
+                  ).length;
+                  return (
+                    <Link
+                      key={cli.id}
+                      to={`/cliente/${cli.slug}`}
+                      className="group border border-neutral-800 bg-[#0A0A0A] hover:border-white p-4 flex items-center justify-between gap-4 transition-colors"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <img
+                          src={cli.fotoUrl}
+                          alt={cli.nombre}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="w-12 h-12 rounded-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500 border border-neutral-800 shrink-0"
+                        />
+                        <div className="min-w-0 space-y-0.5">
+                          <h4 className="text-sm font-medium text-white truncate">
+                            {cli.nombre}
+                          </h4>
+                          <p className="text-xs text-neutral-400 tabular-nums">
+                            {clientWorkCount}{' '}
+                            {clientWorkCount === 1 ? 'trabajo publicado' : 'trabajos publicados'}
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowUpRight className="w-4 h-4 text-neutral-400 group-hover:text-white shrink-0 transition-colors" />
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Play, Images } from 'lucide-react';
 import { Trabajo } from '../types/portfolio';
+import { extractYouTubeId, getYouTubeThumbnailUrl } from '../utils/portfolioLogic';
 
 interface WorkCardProps {
   trabajo: Trabajo;
@@ -11,9 +12,12 @@ interface WorkCardProps {
 export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, subtitle, onSelect }) => {
   const [imgError, setImgError] = useState(false);
 
+  const youtubeId = trabajo.tipo === 'video' ? extractYouTubeId(trabajo.archivoUrl) : null;
+  const fallbackYoutubeThumb = youtubeId ? getYouTubeThumbnailUrl(youtubeId) : '';
+
   const coverSrc =
     trabajo.tipo === 'video'
-      ? trabajo.portadaUrl || trabajo.imagenesUrls[0] || trabajo.archivoUrl
+      ? trabajo.portadaUrl || fallbackYoutubeThumb || trabajo.imagenesUrls[0] || trabajo.archivoUrl
       : trabajo.portadaUrl || trabajo.imagenesUrls[0] || trabajo.archivoUrl;
 
   const galleryCount = trabajo.imagenesUrls?.length || 1;
@@ -39,7 +43,7 @@ export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, subtitle, onSelect 
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-neutral-950 text-neutral-400">
             <span className="text-xs uppercase tracking-widest mb-1">
-              {trabajo.tipo === 'video' ? 'Video' : 'Imagen'}
+              {youtubeId ? 'YouTube' : trabajo.tipo === 'video' ? 'Video' : 'Imagen'}
             </span>
             <span className="text-sm font-medium text-neutral-200 line-clamp-2">{trabajo.titulo}</span>
           </div>
@@ -68,7 +72,7 @@ export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, subtitle, onSelect 
       <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-2 border-t border-neutral-900">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 text-xs text-neutral-400">
-            <span>{trabajo.tipo === 'video' ? 'Video' : 'Imagen'}</span>
+            <span>{youtubeId ? 'YouTube' : trabajo.tipo === 'video' ? 'Video' : 'Imagen'}</span>
             {trabajo.tipo === 'imagen' && galleryCount > 1 && (
               <>
                 <span aria-hidden="true">·</span>

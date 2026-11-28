@@ -35,7 +35,12 @@ import {
   OperationType,
   Trabajo,
 } from '../types/portfolio';
-import { reorderList, slugify } from '../utils/portfolioLogic';
+import {
+  extractYouTubeId,
+  getYouTubeThumbnailUrl,
+  reorderList,
+  slugify,
+} from '../utils/portfolioLogic';
 
 interface PortfolioContextValue {
   clientes: Cliente[];
@@ -64,14 +69,13 @@ interface PortfolioContextValue {
 const PortfolioContext = createContext<PortfolioContextValue | undefined>(undefined);
 
 export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [fsClientes, setFsClientes] = useState<Cliente[]>([]);
-  const [fsCategorias, setFsCategorias] = useState<Categoria[]>([]);
-  const [fsTrabajos, setFsTrabajos] = useState<Trabajo[]>([]);
-  const [hasLoadedFirestore, setHasLoadedFirestore] = useState(false);
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [trabajos, setTrabajos] = useState<Trabajo[]>([]);
 
-  const [localClientes, setLocalClientes] = useState<Cliente[]>(INITIAL_CLIENTES);
-  const [localCategorias, setLocalCategorias] = useState<Categoria[]>(INITIAL_CATEGORIAS);
-  const [localTrabajos, setLocalTrabajos] = useState<Trabajo[]>(INITIAL_TRABAJOS);
+  const [clientesLoaded, setClientesLoaded] = useState(false);
+  const [categoriasLoaded, setCategoriasLoaded] = useState(false);
+  const [trabajosLoaded, setTrabajosLoaded] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -104,12 +108,10 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const isAdmin = isAuthorizedAdminUser(currentUser);
 
-  // Suscripción a Firestore:
+  // Suscripción inmediata a Firestore (sin esperar ni mostrar datos de prueba eliminados):
   // - Público: consulta estrictamente con where('visible', '==', true) según las reglas de Firestore.
   // - Admin autenticado: consulta todos los documentos para poder gestionar visibles y ocultos.
   useEffect(() => {
-    if (!authReady) return;
-
     const clientesQuery = isAdmin
       ? collection(db, 'clientes')
       : query(collection(db, 'clientes'), where('visible', '==', true));
@@ -130,10 +132,11 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ...(d.data() as Omit<Cliente, 'id'>),
         }));
         items.sort((a, b) => a.orden - b.orden || a.createdAt - b.createdAt);
-        setFsClientes(items);
-        setHasLoadedFirestore(true);
+        setClientes(items);
+        setClientesLoaded(true);
       },
       (err) => {
+        setClientesLoaded(true);
         handleFirestoreError(err, OperationType.LIST, 'clientes');
       }
     );
@@ -146,10 +149,11 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ...(d.data() as Omit<Categoria, 'id'>),
         }));
         items.sort((a, b) => a.orden - b.orden || a.createdAt - b.createdAt);
-        setFsCategorias(items);
-        setHasLoadedFirestore(true);
+        setCategorias(items);
+        setCategoriasLoaded(true);
       },
       (err) => {
+        setCategoriasLoaded(true);
         handleFirestoreError(err, OperationType.LIST, 'categorias');
       }
     );
@@ -162,10 +166,11 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ...(d.data() as Omit<Trabajo, 'id'>),
         }));
         items.sort((a, b) => a.orden - b.orden || b.createdAt - a.createdAt);
-        setFsTrabajos(items);
-        setHasLoadedFirestore(true);
+        setTrabajos(items);
+        setTrabajosLoaded(true);
       },
       (err) => {
+        setTrabajosLoaded(true);
         handleFirestoreError(err, OperationType.LIST, 'trabajos');
       }
     );
@@ -175,15 +180,9 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubCategorias();
       unsubTrabajos();
     };
-  }, [authReady, isAdmin]);
+  }, [isAdmin]);
 
-  // Si Firestore aún no tiene documentos guardados, mostramos los datos de muestra iniciales
-  const hasFirestoreData =
-    fsClientes.length > 0 || fsCategorias.length > 0 || fsTrabajos.length > 0;
-
-  const clientes = hasFirestoreData ? fsClientes : localClientes;
-  const categorias = hasFirestoreData ? fsCategorias : localCategorias;
-  const trabajos = hasFirestoreData ? fsTrabajos : localTrabajos;
+  const loading = !clientesLoaded || !categoriasLoaded || !trabajosLoaded;
 
   const signInAdmin = async () => {
     setUnauthorizedEmail(null);
@@ -247,8 +246,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     if (!isAdmin) {
-      // Actualización en memoria para pruebas locales sin sesión
-      setLocalClientes((prev) => {
+      setClientes((prev) => {
         const idx = prev.findIndex((c) => c.id === docId);
         if (idx >= 0) {
           const copy = [...prev];
@@ -261,10 +259,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     try {
-      if (!hasFirestoreData) {
-        await seedInitialDataToFirestore();
-      }
-      if (existing && fsClientes.some((c) => c.id === docId)) {
+      if (existing) {
         const { createdAt, ...updateFields } = payload;
         await updateDoc(doc(db, 'clientes', docId), updateFields);
       } else {
@@ -281,7 +276,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const deleteCliente = async (id: string) => {
     if (!isAdmin) {
-      setLocalClientes((prev) => prev.filter((c) => c.id !== id));
+      setClientes((prev) => prev.filter((c) => c.id !== id));
       return;
     }
     try {
@@ -294,13 +289,10 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const moveCliente = async (index: number, direction: 'up' | 'down') => {
     const reordered = reorderList(clientes, index, direction);
     if (!isAdmin) {
-      setLocalClientes(reordered);
+      setClientes(reordered);
       return;
     }
     try {
-      if (!hasFirestoreData) {
-        await seedInitialDataToFirestore();
-      }
       const batch = writeBatch(db);
       const now = Date.now();
       for (const item of reordered) {
@@ -333,7 +325,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     if (!isAdmin) {
-      setLocalCategorias((prev) => {
+      setCategorias((prev) => {
         const idx = prev.findIndex((c) => c.id === docId);
         if (idx >= 0) {
           const copy = [...prev];
@@ -346,10 +338,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     try {
-      if (!hasFirestoreData) {
-        await seedInitialDataToFirestore();
-      }
-      if (existing && fsCategorias.some((c) => c.id === docId)) {
+      if (existing) {
         const { createdAt, ...updateFields } = payload;
         await updateDoc(doc(db, 'categorias', docId), updateFields);
       } else {
@@ -366,7 +355,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const deleteCategoria = async (id: string) => {
     if (!isAdmin) {
-      setLocalCategorias((prev) => prev.filter((c) => c.id !== id));
+      setCategorias((prev) => prev.filter((c) => c.id !== id));
       return;
     }
     try {
@@ -379,13 +368,10 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const moveCategoria = async (index: number, direction: 'up' | 'down') => {
     const reordered = reorderList(categorias, index, direction);
     if (!isAdmin) {
-      setLocalCategorias(reordered);
+      setCategorias(reordered);
       return;
     }
     try {
-      if (!hasFirestoreData) {
-        await seedInitialDataToFirestore();
-      }
       const batch = writeBatch(db);
       const now = Date.now();
       for (const item of reordered) {
@@ -414,9 +400,11 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       .slice(0, 20);
 
     const primaryUrl = input.archivoUrl.trim().slice(0, 1000) || safeImagenes[0];
+    const ytId = input.tipo === 'video' ? extractYouTubeId(primaryUrl) : null;
+    const ytThumb = ytId ? getYouTubeThumbnailUrl(ytId) : '';
     const safePortada =
       input.tipo === 'video'
-        ? input.portadaUrl.trim().slice(0, 1000)
+        ? (input.portadaUrl.trim() || ytThumb || primaryUrl).slice(0, 1000)
         : (input.portadaUrl.trim() || primaryUrl).slice(0, 1000);
 
     const payload: Omit<Trabajo, 'id'> = {
@@ -437,7 +425,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     if (!isAdmin) {
-      setLocalTrabajos((prev) => {
+      setTrabajos((prev) => {
         const idx = prev.findIndex((t) => t.id === docId);
         if (idx >= 0) {
           const copy = [...prev];
@@ -450,10 +438,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     try {
-      if (!hasFirestoreData) {
-        await seedInitialDataToFirestore();
-      }
-      if (existing && fsTrabajos.some((t) => t.id === docId)) {
+      if (existing) {
         const { createdAt, ...updateFields } = payload;
         await updateDoc(doc(db, 'trabajos', docId), updateFields);
       } else {
@@ -470,7 +455,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const deleteTrabajo = async (id: string) => {
     if (!isAdmin) {
-      setLocalTrabajos((prev) => prev.filter((t) => t.id !== id));
+      setTrabajos((prev) => prev.filter((t) => t.id !== id));
       return;
     }
     try {
@@ -483,13 +468,10 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const moveTrabajo = async (index: number, direction: 'up' | 'down') => {
     const reordered = reorderList(trabajos, index, direction);
     if (!isAdmin) {
-      setLocalTrabajos(reordered);
+      setTrabajos(reordered);
       return;
     }
     try {
-      if (!hasFirestoreData) {
-        await seedInitialDataToFirestore();
-      }
       const batch = writeBatch(db);
       const now = Date.now();
       for (const item of reordered) {
@@ -510,8 +492,8 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         clientes,
         categorias,
         trabajos,
-        loading: !hasLoadedFirestore && !authReady,
-        usingDemoFallback: !hasFirestoreData,
+        loading,
+        usingDemoFallback: false,
         currentUser,
         authReady,
         isAdmin,

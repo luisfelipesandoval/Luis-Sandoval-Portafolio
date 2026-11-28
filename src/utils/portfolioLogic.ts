@@ -20,6 +20,42 @@ export function slugify(text: string): string {
 }
 
 /**
+ * Extrae el ID de 11 caracteres de un enlace de YouTube (watch?v=, youtu.be/, shorts/, embed/).
+ * Devuelve null si no es un enlace de YouTube válido.
+ */
+export function extractYouTubeId(url: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/|youtube-nocookie\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
+    /^([a-zA-Z0-9_-]{11})$/,
+  ];
+  // Solo usar el segundo patrón si no parece una ruta o URL normal
+  if (/https?:\/\/(www\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)/i.test(trimmed)) {
+    const match = trimmed.match(patterns[0]);
+    if (match && match[1]) return match[1];
+    try {
+      const parsed = new URL(trimmed);
+      const vParam = parsed.searchParams.get('v');
+      if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) {
+        return vParam;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export function isYouTubeShortsUrl(url: string): boolean {
+  return /youtube\.com\/shorts\//i.test(url || '');
+}
+
+export function getYouTubeThumbnailUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+}
+
+/**
  * Procesa múltiples enlaces pegados uno por línea para galerías de imágenes.
  */
 export function parseMultilineUrls(raw: string): string[] {
@@ -47,7 +83,7 @@ export function validateClienteInput(input: {
   if (!nombre || nombre.length > 120) {
     return { valid: false, error: 'El nombre del cliente es obligatorio (máx. 120 caracteres).' };
   }
-  const slug = (input.slug ? input.slug.trim() : slugify(nombre));
+  const slug = input.slug ? input.slug.trim() : slugify(nombre);
   if (!slug || slug.length > 120 || !ID_REGEX.test(slug)) {
     return { valid: false, error: 'El identificador URL (slug) contiene caracteres no válidos.' };
   }
@@ -116,7 +152,7 @@ export function validateTrabajoInput(input: {
       valid: false,
       error:
         input.tipo === 'video'
-          ? 'El enlace directo del archivo .mp4 es obligatorio.'
+          ? 'El enlace del video (YouTube o .mp4 directo) es obligatorio.'
           : 'Debes pegar al menos un enlace de imagen.',
     };
   }
@@ -126,9 +162,13 @@ export function validateTrabajoInput(input: {
     }
   }
 
+  const youtubeId = input.tipo === 'video' ? extractYouTubeId(urls[0]) : null;
   const portada = input.portadaUrl.trim();
-  if (input.tipo === 'video' && !portada) {
-    return { valid: false, error: 'El enlace de la imagen de portada es obligatorio para los videos.' };
+  if (input.tipo === 'video' && !portada && !youtubeId) {
+    return {
+      valid: false,
+      error: 'El enlace de la imagen de portada es obligatorio para archivos .mp4 directos.',
+    };
   }
   if (portada.length > 1000) {
     return { valid: false, error: 'El enlace de la portada no debe superar los 1000 caracteres.' };
@@ -157,19 +197,30 @@ export function validateTrabajoInput(input: {
 }
 
 /**
- * Filtra los trabajos que NO pertenecen a ningún cliente (sección "Más trabajos")
+ * Filtra los trabajos para la sección "Más trabajos", incluyendo tanto trabajos por categoría
+ * como trabajos hechos para clientes.
+ * - activeFilterId === 'todo': muestra todos los trabajos visibles (de clientes y de categorías)
+ * - activeFilterId === 'clientes': muestra todos los trabajos realizados para clientes
+ * - activeFilterId.startsWith('cliente:'): muestra los trabajos de ese cliente específico
+ * - cualquier otro ID: filtra por categoriaId
  */
 export function filterStandaloneTrabajos(
   trabajos: Trabajo[],
-  activeCategoriaId: string = 'todo',
+  activeFilterId: string = 'todo',
   onlyVisible: boolean = true
 ): Trabajo[] {
   return trabajos
     .filter((t) => {
       if (onlyVisible && !t.visible) return false;
-      if (t.perteneceTipo !== 'categoria' || t.clienteId !== '') return false;
-      if (activeCategoriaId !== 'todo' && t.categoriaId !== activeCategoriaId) return false;
-      return true;
+      if (activeFilterId === 'todo') return true;
+      if (activeFilterId === 'clientes') {
+        return t.perteneceTipo === 'cliente' && t.clienteId !== '';
+      }
+      if (activeFilterId.startsWith('cliente:')) {
+        const targetCliId = activeFilterId.replace('cliente:', '');
+        return t.perteneceTipo === 'cliente' && t.clienteId === targetCliId;
+      }
+      return t.perteneceTipo === 'categoria' && t.categoriaId === activeFilterId;
     })
     .sort((a, b) => a.orden - b.orden || b.createdAt - a.createdAt);
 }
@@ -225,3 +276,32 @@ export function formatVideoTime(seconds: number): string {
   const secs = totalSeconds % 60;
   return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
+
+/**
+ * Obtiene la lista de comentarios/testimonios de un cliente para mostrar en el carrusel.
+ * Si no tiene testimonios explícitos pero sí descripción corta, usa la descripción como comentario único.
+ */
+export function getClienteComments(
+  cliente: Pick<Cliente, 'nombre' | 'descripcion' | 'testimonios'>
+): Testimonio[] {
+  if (cliente.testimonios && cliente.testimonios.length > 0) {
+    return cliente.testimonios;
+  }
+  if (cliente.descripcion && cliente.descripcion.trim().length > 0) {
+    return [{ texto: cliente.descripcion.trim(), autor: cliente.nombre }];
+  }
+  return [];
+}
+
+/**
+ * Calcula el siguiente índice de comentario de forma circular.
+ */
+export function getNextCommentIndex(
+  currentIndex: number,
+  totalComments: number,
+  step: number = 1
+): number {
+  if (totalComments <= 0) return 0;
+  return ((currentIndex + step) % totalComments + totalComments) % totalComments;
+}
+

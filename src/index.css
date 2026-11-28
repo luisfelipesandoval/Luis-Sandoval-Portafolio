@@ -21,3 +21,19 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@keyframes comment-ticker {
+  0%, 12% {
+    transform: translateX(0%);
+  }
+  88%, 100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-comment-ticker {
+  display: inline-flex;
+  width: max-content;
+  animation: comment-ticker 9s linear infinite;
+}
+
