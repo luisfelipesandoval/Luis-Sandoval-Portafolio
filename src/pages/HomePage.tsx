@@ -27,9 +27,24 @@ export const HomePage: React.FC = () => {
   const [selectedCardKey, setSelectedCardKey] = useState<string | null>(null);
   const [selectedClienteId, setSelectedClienteId] = useState<string | null>(null);
   const [activeCommentByCliente, setActiveCommentByCliente] = useState<Record<string, number>>({});
-  const [isCarouselInteracting, setIsCarouselInteracting] = useState(false);
-  const [isCarouselHovered, setIsCarouselHovered] = useState(false);
+  const [isDraggingMouse, setIsDraggingMouse] = useState(false);
   const carouselRef = useRef<HTMLDivElement | null>(null);
+
+  // Referencias para desplazamiento táctil (celular), arrastre con mouse (PC) e inercia sin bloqueos
+  const accumulatedScrollRef = useRef<number>(0);
+  const isTouchingRef = useRef<boolean>(false);
+  const touchStartXRef = useRef<number>(0);
+  const isNativeMomentumRef = useRef<boolean>(false);
+  const momentumTimeoutRef = useRef<number | null>(null);
+  const isProgrammaticScrollRef = useRef<boolean>(false);
+
+  const isMouseDownRef = useRef<boolean>(false);
+  const hasDraggedRef = useRef<boolean>(false);
+  const mouseStartXRef = useRef<number>(0);
+  const mouseStartScrollRef = useRef<number>(0);
+  const lastMouseXRef = useRef<number>(0);
+  const lastMouseTimeRef = useRef<number>(0);
+  const dragVelocityRef = useRef<number>(0);
 
   const visibleClientes = clientes
     .filter((c) => c.visible)
@@ -44,14 +59,14 @@ export const HomePage: React.FC = () => {
   const categoriaNameMap = new Map(visibleCategorias.map((c) => [c.id, c.nombre]));
   const clienteMap = new Map<string, Cliente>(visibleClientes.map((c) => [c.id, c]));
 
-  // Triplicamos la lista cuando hay más de 1 cliente para lograr un desplazamiento continuo e infinito
+  // Triplicamos la lista cuando hay más de 1 cliente para lograr un desplazamiento continuo e infinito en ambas direcciones
   const carouselClientes =
     visibleClientes.length > 1
       ? [...visibleClientes, ...visibleClientes, ...visibleClientes]
       : visibleClientes;
 
-  const isCarouselPaused =
-    isCarouselHovered || selectedCardKey !== null || isCarouselInteracting;
+  const selectedCardKeyRef = useRef<string | null>(null);
+  selectedCardKeyRef.current = selectedCardKey;
 
   // Cerrar comentarios seleccionados al hacer clic fuera de las tarjetas de cliente
   useEffect(() => {
@@ -67,31 +82,183 @@ export const HomePage: React.FC = () => {
     return () => document.removeEventListener('click', handleOutsideClick);
   }, [selectedCardKey]);
 
-  // Movimiento continuo y automático del carrusel de clientes
+  // Movimiento continuo + soporte de inercia al deslizar con el dedo o arrastrar con el mouse
   useEffect(() => {
     const container = carouselRef.current;
     if (!container || visibleClientes.length <= 1) return;
 
     let animationFrameId: number;
-    let accumulatedScroll = container.scrollLeft;
+
+    // Posicionar inicialmente en el bloque central para permitir deslizar tanto a izquierda como a derecha
+    const initSingleWidth = container.scrollWidth / 3;
+    if (initSingleWidth > 0 && container.scrollLeft < 10) {
+      container.scrollLeft = initSingleWidth;
+      accumulatedScrollRef.current = initSingleWidth;
+    } else {
+      accumulatedScrollRef.current = container.scrollLeft;
+    }
+
+    const wrapScrollPosition = (pos: number, singleWidth: number): number => {
+      if (singleWidth <= 0) return pos;
+      if (pos >= singleWidth * 2) {
+        return pos - singleWidth;
+      }
+      if (pos <= 4) {
+        return pos + singleWidth;
+      }
+      return pos;
+    };
 
     const step = () => {
-      if (!isCarouselPaused && container) {
-        accumulatedScroll += 0.55;
+      if (container) {
         const singleSetWidth = container.scrollWidth / 3;
-        if (singleSetWidth > 0 && accumulatedScroll >= singleSetWidth) {
-          accumulatedScroll -= singleSetWidth;
+
+        if (isTouchingRef.current || isNativeMomentumRef.current) {
+          // El usuario está deslizando con el dedo o con la rueda/trackpad: respetamos el scroll nativo rápido
+          const currentPos = container.scrollLeft;
+          const wrapped = wrapScrollPosition(currentPos, singleSetWidth);
+          if (wrapped !== currentPos) {
+            isProgrammaticScrollRef.current = true;
+            container.scrollLeft = wrapped;
+          }
+          accumulatedScrollRef.current = container.scrollLeft;
+        } else if (isMouseDownRef.current) {
+          // El usuario está arrastrando con el mouse en PC
+          accumulatedScrollRef.current = container.scrollLeft;
+        } else if (Math.abs(dragVelocityRef.current) > 0.25) {
+          // Inercia suave después de soltar el arrastre con el mouse
+          const nextPos = wrapScrollPosition(
+            accumulatedScrollRef.current + dragVelocityRef.current,
+            singleSetWidth
+          );
+          dragVelocityRef.current *= 0.94;
+          accumulatedScrollRef.current = nextPos;
+          isProgrammaticScrollRef.current = true;
+          container.scrollLeft = nextPos;
+        } else if (!selectedCardKeyRef.current) {
+          // Movimiento automático continuo cuando no hay ningún cliente seleccionado ni gesto activo
+          const nextPos = wrapScrollPosition(
+            accumulatedScrollRef.current + 0.65,
+            singleSetWidth
+          );
+          accumulatedScrollRef.current = nextPos;
+          isProgrammaticScrollRef.current = true;
+          container.scrollLeft = nextPos;
+        } else {
+          accumulatedScrollRef.current = container.scrollLeft;
         }
-        container.scrollLeft = accumulatedScroll;
-      } else if (container) {
-        accumulatedScroll = container.scrollLeft;
       }
       animationFrameId = window.requestAnimationFrame(step);
     };
 
     animationFrameId = window.requestAnimationFrame(step);
     return () => window.cancelAnimationFrame(animationFrameId);
-  }, [visibleClientes.length, isCarouselPaused]);
+  }, [visibleClientes.length]);
+
+  const handleCarouselNativeScroll = () => {
+    if (isProgrammaticScrollRef.current) {
+      isProgrammaticScrollRef.current = false;
+      return;
+    }
+    const container = carouselRef.current;
+    if (!container) return;
+    accumulatedScrollRef.current = container.scrollLeft;
+    isNativeMomentumRef.current = true;
+    if (momentumTimeoutRef.current) {
+      window.clearTimeout(momentumTimeoutRef.current);
+    }
+    momentumTimeoutRef.current = window.setTimeout(() => {
+      isNativeMomentumRef.current = false;
+    }, 450);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    isTouchingRef.current = true;
+    dragVelocityRef.current = 0;
+    touchStartXRef.current = e.touches[0]?.clientX ?? 0;
+    if (momentumTimeoutRef.current) {
+      window.clearTimeout(momentumTimeoutRef.current);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const currentX = e.touches[0]?.clientX ?? 0;
+    if (Math.abs(currentX - touchStartXRef.current) > 10 && selectedCardKey) {
+      setSelectedCardKey(null);
+      setSelectedClienteId(null);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    isTouchingRef.current = false;
+    isNativeMomentumRef.current = true;
+    if (momentumTimeoutRef.current) {
+      window.clearTimeout(momentumTimeoutRef.current);
+    }
+    momentumTimeoutRef.current = window.setTimeout(() => {
+      isNativeMomentumRef.current = false;
+    }, 550);
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const container = carouselRef.current;
+    if (!container) return;
+    isMouseDownRef.current = true;
+    hasDraggedRef.current = false;
+    dragVelocityRef.current = 0;
+    mouseStartXRef.current = e.clientX;
+    mouseStartScrollRef.current = container.scrollLeft;
+    lastMouseXRef.current = e.clientX;
+    lastMouseTimeRef.current = performance.now();
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isMouseDownRef.current) return;
+    const container = carouselRef.current;
+    if (!container) return;
+
+    const deltaX = e.clientX - mouseStartXRef.current;
+    if (Math.abs(deltaX) > 6) {
+      if (!hasDraggedRef.current) {
+        hasDraggedRef.current = true;
+        setIsDraggingMouse(true);
+        if (selectedCardKey) {
+          setSelectedCardKey(null);
+          setSelectedClienteId(null);
+        }
+      }
+      e.preventDefault();
+      const now = performance.now();
+      const dt = Math.max(now - lastMouseTimeRef.current, 8);
+      const instantVelocity = ((lastMouseXRef.current - e.clientX) / dt) * 15;
+      dragVelocityRef.current = instantVelocity;
+      lastMouseXRef.current = e.clientX;
+      lastMouseTimeRef.current = now;
+
+      const singleSetWidth = container.scrollWidth / 3;
+      let targetScroll = mouseStartScrollRef.current - deltaX;
+      if (singleSetWidth > 0) {
+        if (targetScroll >= singleSetWidth * 2) {
+          targetScroll -= singleSetWidth;
+          mouseStartScrollRef.current -= singleSetWidth;
+        } else if (targetScroll <= 4) {
+          targetScroll += singleSetWidth;
+          mouseStartScrollRef.current += singleSetWidth;
+        }
+      }
+      isProgrammaticScrollRef.current = true;
+      container.scrollLeft = targetScroll;
+      accumulatedScrollRef.current = targetScroll;
+    }
+  };
+
+  const handleMouseUpOrLeave = () => {
+    if (isMouseDownRef.current) {
+      isMouseDownRef.current = false;
+      setIsDraggingMouse(false);
+    }
+  };
 
   // Rotación automática al siguiente comentario cada 4 segundos mientras un cliente está seleccionado
   useEffect(() => {
@@ -133,6 +300,13 @@ export const HomePage: React.FC = () => {
     cardKey: string,
     cliente: Cliente
   ) => {
+    // Si el usuario estaba arrastrando el carrusel para desplazarse rápido, ignoramos el clic
+    if (hasDraggedRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      hasDraggedRef.current = false;
+      return;
+    }
     if (selectedCardKey !== cardKey) {
       // Primer clic: muestra los comentarios del cliente y detiene el carrusel
       e.preventDefault();
@@ -153,13 +327,7 @@ export const HomePage: React.FC = () => {
   const scrollCarousel = (direction: 'left' | 'right') => {
     const container = carouselRef.current;
     if (!container) return;
-    setIsCarouselInteracting(true);
-    const scrollAmount = Math.max(container.clientWidth * 0.45, 220);
-    container.scrollBy({
-      left: direction === 'left' ? -scrollAmount : scrollAmount,
-      behavior: 'smooth',
-    });
-    window.setTimeout(() => setIsCarouselInteracting(false), 700);
+    dragVelocityRef.current = direction === 'left' ? -14 : 14;
   };
 
   return (
@@ -252,7 +420,7 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
 
-        {/* 2. SECCIÓN "CLIENTES" (Carrusel en movimiento: 1er clic muestra comentarios, 2do clic abre proyectos del cliente) */}
+        {/* 2. SECCIÓN "CLIENTES" (Carrusel en movimiento: deslizable con el dedo o mouse, 1er clic muestra comentarios, 2do clic abre proyectos) */}
         <section
           id="clientes"
           className="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 border-b border-neutral-900"
@@ -263,7 +431,7 @@ export const HomePage: React.FC = () => {
                 Clientes
               </h2>
               <p className="text-sm text-neutral-400">
-                Haz clic en un cliente para ver sus comentarios y vuelve a hacer clic para abrir sus proyectos.
+                Desliza para recorrer los clientes, toca uno para ver sus comentarios y toca de nuevo para abrir sus proyectos.
               </p>
             </div>
 
@@ -311,9 +479,18 @@ export const HomePage: React.FC = () => {
             <div
               ref={carouselRef}
               aria-label="Carrusel de clientes en movimiento"
-              onMouseEnter={() => setIsCarouselHovered(true)}
-              onMouseLeave={() => setIsCarouselHovered(false)}
-              className="flex items-start gap-8 sm:gap-10 overflow-x-auto no-scrollbar pt-16 pb-8 px-6 sm:px-8 -mx-4 sm:-mx-6"
+              onScroll={handleCarouselNativeScroll}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              onTouchCancel={handleTouchEnd}
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUpOrLeave}
+              onMouseLeave={handleMouseUpOrLeave}
+              className={`flex items-start gap-8 sm:gap-10 overflow-x-auto no-scrollbar pt-16 pb-8 px-6 sm:px-8 -mx-4 sm:-mx-6 select-none touch-pan-x ${
+                isDraggingMouse ? 'cursor-grabbing' : 'cursor-grab'
+              }`}
             >
               {carouselClientes.map((cliente, idx) => {
                 const cardKey = `${cliente.id}-${idx}`;
@@ -437,6 +614,7 @@ export const HomePage: React.FC = () => {
                       {/* Foto circular del cliente: 1er clic muestra comentarios, 2do clic entra a sus proyectos */}
                       <Link
                         to={`/cliente/${cliente.slug}`}
+                        draggable={false}
                         aria-label={`Ver cliente ${cliente.nombre}`}
                         onClick={(e) => handleClienteCardClick(e, cardKey, cliente)}
                         className={`w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden border transition-all duration-300 bg-neutral-950 shrink-0 block ${
@@ -449,6 +627,7 @@ export const HomePage: React.FC = () => {
                           <img
                             src={cliente.fotoUrl}
                             alt={cliente.nombre}
+                            draggable={false}
                             loading="lazy"
                             referrerPolicy="no-referrer"
                             onError={() =>
@@ -470,6 +649,7 @@ export const HomePage: React.FC = () => {
 
                     <Link
                       to={`/cliente/${cliente.slug}`}
+                      draggable={false}
                       onClick={(e) => handleClienteCardClick(e, cardKey, cliente)}
                       className="space-y-0.5 pt-0.5 block focus-visible:outline-none"
                     >
