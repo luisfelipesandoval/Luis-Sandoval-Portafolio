@@ -24,8 +24,8 @@ export const HomePage: React.FC = () => {
   const [selectedFilterId, setSelectedFilterId] = useState<string>('todo');
   const [activeWork, setActiveWork] = useState<Trabajo | null>(null);
   const [avatarErrors, setAvatarErrors] = useState<Record<string, boolean>>({});
-  const [hoveredCardKey, setHoveredCardKey] = useState<string | null>(null);
-  const [hoveredClienteId, setHoveredClienteId] = useState<string | null>(null);
+  const [selectedCardKey, setSelectedCardKey] = useState<string | null>(null);
+  const [selectedClienteId, setSelectedClienteId] = useState<string | null>(null);
   const [activeCommentByCliente, setActiveCommentByCliente] = useState<Record<string, number>>({});
   const [isCarouselInteracting, setIsCarouselInteracting] = useState(false);
   const [isCarouselHovered, setIsCarouselHovered] = useState(false);
@@ -51,7 +51,21 @@ export const HomePage: React.FC = () => {
       : visibleClientes;
 
   const isCarouselPaused =
-    isCarouselHovered || hoveredCardKey !== null || isCarouselInteracting;
+    isCarouselHovered || selectedCardKey !== null || isCarouselInteracting;
+
+  // Cerrar comentarios seleccionados al hacer clic fuera de las tarjetas de cliente
+  useEffect(() => {
+    if (!selectedCardKey) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && !target.closest('[data-cliente-card]')) {
+        setSelectedCardKey(null);
+        setSelectedClienteId(null);
+      }
+    };
+    document.addEventListener('click', handleOutsideClick);
+    return () => document.removeEventListener('click', handleOutsideClick);
+  }, [selectedCardKey]);
 
   // Movimiento continuo y automático del carrusel de clientes
   useEffect(() => {
@@ -79,26 +93,26 @@ export const HomePage: React.FC = () => {
     return () => window.cancelAnimationFrame(animationFrameId);
   }, [visibleClientes.length, isCarouselPaused]);
 
-  // Rotación automática al siguiente comentario cada 4 segundos mientras el cursor está sobre un cliente
+  // Rotación automática al siguiente comentario cada 4 segundos mientras un cliente está seleccionado
   useEffect(() => {
-    if (!hoveredClienteId) return;
-    const targetCliente = visibleClientes.find((c) => c.id === hoveredClienteId);
+    if (!selectedClienteId) return;
+    const targetCliente = visibleClientes.find((c) => c.id === selectedClienteId);
     if (!targetCliente) return;
     const comments = getClienteComments(targetCliente);
     if (comments.length <= 1) return;
 
     const timer = window.setInterval(() => {
       setActiveCommentByCliente((prev) => {
-        const currentIdx = prev[hoveredClienteId] ?? 0;
+        const currentIdx = prev[selectedClienteId] ?? 0;
         return {
           ...prev,
-          [hoveredClienteId]: getNextCommentIndex(currentIdx, comments.length, 1),
+          [selectedClienteId]: getNextCommentIndex(currentIdx, comments.length, 1),
         };
       });
     }, 4000);
 
     return () => window.clearInterval(timer);
-  }, [hoveredClienteId, visibleClientes]);
+  }, [selectedClienteId, visibleClientes]);
 
   const handleAdvanceComment = (clienteId: string, totalComments: number, targetIdx?: number) => {
     setActiveCommentByCliente((prev) => {
@@ -112,6 +126,21 @@ export const HomePage: React.FC = () => {
         [clienteId]: nextIdx,
       };
     });
+  };
+
+  const handleClienteCardClick = (
+    e: React.MouseEvent,
+    cardKey: string,
+    cliente: Cliente
+  ) => {
+    if (selectedCardKey !== cardKey) {
+      // Primer clic: muestra los comentarios del cliente y detiene el carrusel
+      e.preventDefault();
+      e.stopPropagation();
+      setSelectedCardKey(cardKey);
+      setSelectedClienteId(cliente.id);
+    }
+    // Segundo clic en el mismo cliente: permite que el Link navegue a /cliente/:slug
   };
 
   const scrollToSection = (id: string) => {
@@ -223,7 +252,7 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
 
-        {/* 2. SECCIÓN "CLIENTES" (Carrusel en movimiento con comentario compacto e iconos de comentarios) */}
+        {/* 2. SECCIÓN "CLIENTES" (Carrusel en movimiento: 1er clic muestra comentarios, 2do clic abre proyectos del cliente) */}
         <section
           id="clientes"
           className="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 border-b border-neutral-900"
@@ -234,7 +263,7 @@ export const HomePage: React.FC = () => {
                 Clientes
               </h2>
               <p className="text-sm text-neutral-400">
-                Pasa el cursor sobre un cliente para leer sus comentarios o toca los iconos para cambiar de testimonio.
+                Haz clic en un cliente para ver sus comentarios y vuelve a hacer clic para abrir sus proyectos.
               </p>
             </div>
 
@@ -283,17 +312,13 @@ export const HomePage: React.FC = () => {
               ref={carouselRef}
               aria-label="Carrusel de clientes en movimiento"
               onMouseEnter={() => setIsCarouselHovered(true)}
-              onMouseLeave={() => {
-                setIsCarouselHovered(false);
-                setHoveredCardKey(null);
-                setHoveredClienteId(null);
-              }}
+              onMouseLeave={() => setIsCarouselHovered(false)}
               className="flex items-start gap-8 sm:gap-10 overflow-x-auto no-scrollbar pt-16 pb-8 px-6 sm:px-8 -mx-4 sm:-mx-6"
             >
               {carouselClientes.map((cliente, idx) => {
                 const cardKey = `${cliente.id}-${idx}`;
                 const hasError = avatarErrors[cliente.id];
-                const isHovered = hoveredCardKey === cardKey;
+                const isSelected = selectedCardKey === cardKey;
                 const comments = getClienteComments(cliente);
                 const activeIdx =
                   comments.length > 0
@@ -318,20 +343,19 @@ export const HomePage: React.FC = () => {
                 return (
                   <div
                     key={cardKey}
-                    onMouseEnter={() => {
-                      setHoveredCardKey(cardKey);
-                      setHoveredClienteId(cliente.id);
-                    }}
-                    className="group relative shrink-0 w-44 sm:w-48 flex flex-col items-center text-center space-y-3 hover:z-30"
+                    data-cliente-card={cardKey}
+                    className={`group relative shrink-0 w-44 sm:w-48 flex flex-col items-center text-center space-y-3 ${
+                      isSelected ? 'z-30' : 'hover:z-20'
+                    }`}
                   >
                     {/* Contenedor de la foto + comentario principal compacto + iconos de comentarios */}
                     <div className="relative flex items-center justify-center pt-2">
-                      {/* Comentario principal compacto con tamaño fijo y texto en movimiento */}
+                      {/* Comentario principal compacto con tamaño fijo y texto en movimiento (aparece al hacer 1er clic) */}
                       {activeComment && (
                         <div
-                          aria-hidden={!isHovered}
+                          aria-hidden={!isSelected}
                           className={`absolute -top-11 left-1/2 -translate-x-1/2 z-30 w-40 sm:w-44 pb-2 transition-all duration-200 ease-out ${
-                            isHovered
+                            isSelected
                               ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
                               : 'opacity-0 translate-y-2 scale-90 pointer-events-none'
                           }`}
@@ -401,7 +425,7 @@ export const HomePage: React.FC = () => {
                           className={`absolute z-30 w-6 h-6 rounded-full border border-white/75 bg-[#080808]/95 text-white hover:bg-white hover:text-black flex items-center justify-center shadow-md transition-all duration-200 cursor-pointer ${
                             iconPositions[badgePosIdx] || iconPositions[0]
                           } ${
-                            isHovered
+                            isSelected
                               ? 'opacity-100 scale-100 pointer-events-auto'
                               : 'opacity-0 scale-50 pointer-events-none'
                           }`}
@@ -410,15 +434,16 @@ export const HomePage: React.FC = () => {
                         </button>
                       ))}
 
-                      {/* Foto circular del cliente (escala de grises a color al pasar el mouse) */}
+                      {/* Foto circular del cliente: 1er clic muestra comentarios, 2do clic entra a sus proyectos */}
                       <Link
                         to={`/cliente/${cliente.slug}`}
                         aria-label={`Ver cliente ${cliente.nombre}`}
-                        onFocus={() => {
-                          setHoveredCardKey(cardKey);
-                          setHoveredClienteId(cliente.id);
-                        }}
-                        className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden border border-neutral-800 group-hover:border-white focus-visible:border-white transition-all duration-300 bg-neutral-950 shrink-0 block"
+                        onClick={(e) => handleClienteCardClick(e, cardKey, cliente)}
+                        className={`w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden border transition-all duration-300 bg-neutral-950 shrink-0 block ${
+                          isSelected
+                            ? 'border-white'
+                            : 'border-neutral-800 group-hover:border-white focus-visible:border-white'
+                        }`}
                       >
                         {!hasError && cliente.fotoUrl ? (
                           <img
@@ -429,7 +454,11 @@ export const HomePage: React.FC = () => {
                             onError={() =>
                               setAvatarErrors((prev) => ({ ...prev, [cliente.id]: true }))
                             }
-                            className="w-full h-full object-cover grayscale group-hover:grayscale-0 group-active:grayscale-0 transition-all duration-500 ease-out group-hover:scale-105"
+                            className={`w-full h-full object-cover transition-all duration-500 ease-out group-hover:scale-105 ${
+                              isSelected
+                                ? 'grayscale-0 scale-105'
+                                : 'grayscale group-hover:grayscale-0 group-active:grayscale-0'
+                            }`}
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-2xl font-semibold text-neutral-400">
@@ -441,16 +470,23 @@ export const HomePage: React.FC = () => {
 
                     <Link
                       to={`/cliente/${cliente.slug}`}
+                      onClick={(e) => handleClienteCardClick(e, cardKey, cliente)}
                       className="space-y-0.5 pt-0.5 block focus-visible:outline-none"
                     >
                       <h3 className="text-sm sm:text-base font-medium text-neutral-200 group-hover:text-white transition-colors">
                         {cliente.nombre}
                       </h3>
-                      {comments.length > 0 && (
-                        <p className="text-[11px] text-neutral-400">
-                          {comments.length}{' '}
-                          {comments.length === 1 ? 'comentario' : 'comentarios'}
+                      {isSelected ? (
+                        <p className="text-[11px] text-white font-medium">
+                          Ver proyectos →
                         </p>
+                      ) : (
+                        comments.length > 0 && (
+                          <p className="text-[11px] text-neutral-400">
+                            {comments.length}{' '}
+                            {comments.length === 1 ? 'comentario' : 'comentarios'}
+                          </p>
+                        )
                       )}
                     </Link>
                   </div>
