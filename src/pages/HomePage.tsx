@@ -815,53 +815,6 @@ export const HomePage: React.FC = () => {
               })}
             </div>
           )}
-
-          {/* Tarjetas rápidas de clientes destacados dentro de "Más trabajos" */}
-          {visibleClientes.length > 0 && (
-            <div className="mt-14 pt-10 border-t border-neutral-900 space-y-6">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-white">
-                  Clientes y colaboraciones destacadas
-                </h3>
-                <span className="text-xs text-neutral-400">Ver portafolio por cliente</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {visibleClientes.map((cli) => {
-                  const clientWorkCount = trabajos.filter(
-                    (t) => t.visible && t.perteneceTipo === 'cliente' && t.clienteId === cli.id
-                  ).length;
-                  return (
-                    <Link
-                      key={cli.id}
-                      to={`/cliente/${cli.slug}`}
-                      className="group border border-neutral-800 bg-[#0A0A0A] hover:border-white p-4 flex items-center justify-between gap-4 transition-colors"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <img
-                          src={cli.fotoUrl}
-                          alt={cli.nombre}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          className="w-12 h-12 rounded-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500 border border-neutral-800 shrink-0"
-                        />
-                        <div className="min-w-0 space-y-0.5">
-                          <h4 className="text-sm font-medium text-white truncate">
-                            {cli.nombre}
-                          </h4>
-                          <p className="text-xs text-neutral-400 tabular-nums">
-                            {clientWorkCount}{' '}
-                            {clientWorkCount === 1 ? 'trabajo publicado' : 'trabajos publicados'}
-                          </p>
-                        </div>
-                      </div>
-                      <ArrowUpRight className="w-4 h-4 text-neutral-400 group-hover:text-white shrink-0 transition-colors" />
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </section>
 
         {/* 4. SECCIÓN "CONTACTO" */}
