@@ -4,6 +4,9 @@ import {
   slugify,
   extractYouTubeId,
   getYouTubeThumbnailUrl,
+  getYouTubeFallbackThumbnailUrl,
+  isAutoYouTubeThumbnailUrl,
+  getYouTubeCardDimensions,
   isTikTokUrl,
   extractTikTokVideoId,
   resolveVideoOrigen,
@@ -31,7 +34,31 @@ test('extractYouTubeId parses standard, short, embed, and Shorts YouTube URLs', 
   assert.equal(extractYouTubeId('https://res.cloudinary.com/demo/video/upload/reel.mp4'), null);
   assert.equal(
     getYouTubeThumbnailUrl('dQw4w9WgXcQ'),
-    'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
+    'https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg'
+  );
+  assert.equal(
+    getYouTubeFallbackThumbnailUrl('dQw4w9WgXcQ'),
+    'https://img.youtube.com/vi/dQw4w9WgXcQ/mqdefault.jpg'
+  );
+  assert.equal(
+    isAutoYouTubeThumbnailUrl('https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg'),
+    true
+  );
+  assert.equal(
+    isAutoYouTubeThumbnailUrl('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'),
+    true
+  );
+  assert.equal(
+    isAutoYouTubeThumbnailUrl('https://res.cloudinary.com/demo/image/upload/custom.jpg'),
+    false
+  );
+  assert.deepEqual(
+    getYouTubeCardDimensions('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+    { width: 1280, height: 720 }
+  );
+  assert.deepEqual(
+    getYouTubeCardDimensions('https://www.youtube.com/shorts/dQw4w9WgXcQ'),
+    { width: 720, height: 1280 }
   );
 });
 

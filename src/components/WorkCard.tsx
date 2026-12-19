@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
 import { Trabajo } from '../types/portfolio';
 import {
   extractYouTubeId,
+  getYouTubeCardDimensions,
+  getYouTubeFallbackThumbnailUrl,
   getYouTubeThumbnailUrl,
+  isAutoYouTubeThumbnailUrl,
   resolveVideoOrigen,
 } from '../utils/portfolioLogic';
 
@@ -37,27 +40,49 @@ const YouTubeIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.
 
 export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, onSelect }) => {
   const [imgError, setImgError] = useState(false);
+  const [useYtFallback, setUseYtFallback] = useState(false);
 
   const videoOrigin = trabajo.tipo === 'video' ? resolveVideoOrigen(trabajo) : null;
   const isTikTok = videoOrigin === 'tiktok';
   const isYouTube = videoOrigin === 'youtube';
   const youtubeId = isYouTube ? extractYouTubeId(trabajo.archivoUrl) : null;
-  const fallbackYoutubeThumb = youtubeId ? getYouTubeThumbnailUrl(youtubeId) : '';
+
+  const rawPortada = (trabajo.portadaUrl || '').trim();
+  const hasCustomPortada =
+    Boolean(rawPortada) && (!isYouTube || !isAutoYouTubeThumbnailUrl(rawPortada));
+
+  const ytMaxThumb = youtubeId ? getYouTubeThumbnailUrl(youtubeId) : '';
+  const ytFallbackThumb = youtubeId ? getYouTubeFallbackThumbnailUrl(youtubeId) : '';
+  const ytAutoSrc = useYtFallback ? ytFallbackThumb : ytMaxThumb;
+
+  useEffect(() => {
+    setImgError(false);
+    setUseYtFallback(false);
+  }, [trabajo.id, trabajo.portadaUrl, trabajo.archivoUrl]);
 
   const coverSrc = isTikTok
-    ? (trabajo.portadaUrl || '').trim()
-    : trabajo.tipo === 'video'
-      ? trabajo.portadaUrl || fallbackYoutubeThumb || trabajo.imagenesUrls[0] || trabajo.archivoUrl
-      : trabajo.portadaUrl || trabajo.imagenesUrls[0] || trabajo.archivoUrl;
+    ? rawPortada
+    : isYouTube
+      ? hasCustomPortada
+        ? rawPortada
+        : ytAutoSrc || rawPortada
+      : rawPortada || trabajo.imagenesUrls[0] || trabajo.archivoUrl;
 
   const isTikTokWithoutCover = isTikTok && !coverSrc;
-
   const galleryCount = trabajo.imagenesUrls?.length || 1;
-  const hasDimensions =
-    typeof trabajo.portadaWidth === 'number' &&
-    typeof trabajo.portadaHeight === 'number' &&
-    trabajo.portadaWidth > 0 &&
-    trabajo.portadaHeight > 0;
+
+  const ytDims = isYouTube ? getYouTubeCardDimensions(trabajo.archivoUrl) : null;
+  const effectiveWidth = ytDims
+    ? ytDims.width
+    : typeof trabajo.portadaWidth === 'number' && trabajo.portadaWidth > 0
+      ? trabajo.portadaWidth
+      : undefined;
+  const effectiveHeight = ytDims
+    ? ytDims.height
+    : typeof trabajo.portadaHeight === 'number' && trabajo.portadaHeight > 0
+      ? trabajo.portadaHeight
+      : undefined;
+  const hasDimensions = Boolean(effectiveWidth && effectiveHeight);
 
   if (isTikTokWithoutCover) {
     return (
@@ -100,12 +125,12 @@ export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, onSelect }) => {
       data-testid={`work-card-${trabajo.id}`}
       className="group relative block w-full text-left break-inside-avoid mb-3 sm:mb-4 rounded-lg border border-neutral-800 bg-[#0A0A0A] hover:border-neutral-500 focus-visible:outline-none focus-visible:border-white transition-colors duration-300 overflow-hidden cursor-pointer"
     >
-      {/* Contenedor multimedia: respeta la proporción natural de la portada sin recortarla ni provocar saltos */}
+      {/* Contenedor multimedia: YouTube usa 16:9 (o 9:16 para Shorts) lleno con object-cover; el resto respeta su proporción natural */}
       <div
         className="relative w-full bg-neutral-950 overflow-hidden"
         style={
           hasDimensions
-            ? { aspectRatio: `${trabajo.portadaWidth} / ${trabajo.portadaHeight}` }
+            ? { aspectRatio: `${effectiveWidth} / ${effectiveHeight}` }
             : undefined
         }
       >
@@ -113,17 +138,36 @@ export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, onSelect }) => {
           <img
             src={coverSrc}
             alt={trabajo.titulo}
-            width={hasDimensions ? trabajo.portadaWidth : undefined}
-            height={hasDimensions ? trabajo.portadaHeight : undefined}
+            width={effectiveWidth}
+            height={effectiveHeight}
             loading="lazy"
             referrerPolicy="no-referrer"
-            onError={() => setImgError(true)}
-            className="w-full h-auto block transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+            onLoad={(e) => {
+              if (
+                isYouTube &&
+                !hasCustomPortada &&
+                !useYtFallback &&
+                e.currentTarget.naturalWidth <= 120 &&
+                e.currentTarget.naturalHeight <= 90
+              ) {
+                setUseYtFallback(true);
+              }
+            }}
+            onError={() => {
+              if (isYouTube && !hasCustomPortada && !useYtFallback && ytFallbackThumb) {
+                setUseYtFallback(true);
+                return;
+              }
+              setImgError(true);
+            }}
+            className={`${
+              isYouTube ? 'w-full h-full object-cover' : 'w-full h-auto'
+            } block transition-transform duration-500 ease-out group-hover:scale-[1.02]`}
           />
         ) : (
-          <div className="w-full aspect-[4/3] flex flex-col items-center justify-center p-5 text-center bg-neutral-950 text-neutral-400">
+          <div className="w-full h-full aspect-[4/3] flex flex-col items-center justify-center p-5 text-center bg-neutral-950 text-neutral-400">
             <span className="text-[11px] uppercase tracking-widest mb-1">
-              {isTikTok ? 'TikTok' : trabajo.tipo === 'video' ? 'Video' : 'Imagen'}
+              {isTikTok ? 'TikTok' : isYouTube ? 'YouTube' : trabajo.tipo === 'video' ? 'Video' : 'Imagen'}
             </span>
             <span className="text-xs sm:text-sm font-medium text-neutral-200 line-clamp-2">
               {trabajo.titulo}

@@ -37,7 +37,10 @@ import {
 } from '../types/portfolio';
 import {
   extractYouTubeId,
+  getYouTubeCardDimensions,
+  getYouTubeFallbackThumbnailUrl,
   getYouTubeThumbnailUrl,
+  isAutoYouTubeThumbnailUrl,
   isTikTokUrl,
   reorderList,
   slugify,
@@ -411,46 +414,72 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             ? 'tiktok'
             : 'mp4'
         : undefined;
-    const ytThumb = ytId ? getYouTubeThumbnailUrl(ytId) : '';
-    const safePortada =
+    const ytMaxThumb = ytId ? getYouTubeThumbnailUrl(ytId) : '';
+    const ytFallbackThumb = ytId ? getYouTubeFallbackThumbnailUrl(ytId) : '';
+    const trimmedPortada = input.portadaUrl.trim();
+    const shouldUseAutoYtThumb =
+      resolvedVideoOrigen === 'youtube' &&
+      ytId &&
+      (!trimmedPortada || isAutoYouTubeThumbnailUrl(trimmedPortada));
+
+    let safePortada =
       input.tipo === 'video'
         ? resolvedVideoOrigen === 'tiktok'
-          ? input.portadaUrl.trim().slice(0, 1000)
+          ? trimmedPortada.slice(0, 1000)
           : resolvedVideoOrigen === 'youtube'
-            ? (input.portadaUrl.trim() || ytThumb).slice(0, 1000)
-            : (input.portadaUrl.trim() || primaryUrl).slice(0, 1000)
-        : (input.portadaUrl.trim() || primaryUrl).slice(0, 1000);
+            ? (trimmedPortada || ytMaxThumb).slice(0, 1000)
+            : (trimmedPortada || primaryUrl).slice(0, 1000)
+        : (trimmedPortada || primaryUrl).slice(0, 1000);
 
-    // Detectar y guardar ancho y alto natural de la portada para evitar saltos de diseño al cargar
-    let portadaWidth =
-      safePortada &&
-      typeof input.portadaWidth === 'number' &&
-      input.portadaWidth > 0 &&
-      input.portadaWidth <= 20000
-        ? Math.round(input.portadaWidth)
-        : undefined;
-    let portadaHeight =
-      safePortada &&
-      typeof input.portadaHeight === 'number' &&
-      input.portadaHeight > 0 &&
-      input.portadaHeight <= 20000
-        ? Math.round(input.portadaHeight)
-        : undefined;
-
-    if (safePortada && (!portadaWidth || !portadaHeight)) {
-      if (
-        existing &&
-        existing.portadaUrl === safePortada &&
-        existing.portadaWidth &&
-        existing.portadaHeight
-      ) {
-        portadaWidth = existing.portadaWidth;
-        portadaHeight = existing.portadaHeight;
+    // Si es miniatura automática de YouTube, probar maxresdefault y caer a mqdefault si devuelve 120x90 o falla
+    if (shouldUseAutoYtThumb) {
+      const measuredMax = await measureImageDimensions(ytMaxThumb);
+      if (measuredMax && measuredMax.width > 120 && measuredMax.height > 90) {
+        safePortada = ytMaxThumb;
       } else {
-        const measured = await measureImageDimensions(safePortada);
-        if (measured) {
-          portadaWidth = measured.width;
-          portadaHeight = measured.height;
+        safePortada = ytFallbackThumb;
+      }
+    }
+
+    // Guardar 1280x720 (o 720x1280 para Shorts) en YouTube; en el resto detectar dimensiones reales
+    let portadaWidth: number | undefined;
+    let portadaHeight: number | undefined;
+
+    if (resolvedVideoOrigen === 'youtube') {
+      const ytDims = getYouTubeCardDimensions(primaryUrl);
+      portadaWidth = ytDims.width;
+      portadaHeight = ytDims.height;
+    } else {
+      portadaWidth =
+        safePortada &&
+        typeof input.portadaWidth === 'number' &&
+        input.portadaWidth > 0 &&
+        input.portadaWidth <= 20000
+          ? Math.round(input.portadaWidth)
+          : undefined;
+      portadaHeight =
+        safePortada &&
+        typeof input.portadaHeight === 'number' &&
+        input.portadaHeight > 0 &&
+        input.portadaHeight <= 20000
+          ? Math.round(input.portadaHeight)
+          : undefined;
+
+      if (safePortada && (!portadaWidth || !portadaHeight)) {
+        if (
+          existing &&
+          existing.portadaUrl === safePortada &&
+          existing.portadaWidth &&
+          existing.portadaHeight
+        ) {
+          portadaWidth = existing.portadaWidth;
+          portadaHeight = existing.portadaHeight;
+        } else {
+          const measured = await measureImageDimensions(safePortada);
+          if (measured) {
+            portadaWidth = measured.width;
+            portadaHeight = measured.height;
+          }
         }
       }
     }

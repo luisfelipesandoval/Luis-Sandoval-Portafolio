@@ -60,7 +60,29 @@ export function isYouTubeShortsUrl(url: string): boolean {
 }
 
 export function getYouTubeThumbnailUrl(videoId: string): string {
-  return `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+  return `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
+}
+
+export function getYouTubeFallbackThumbnailUrl(videoId: string): string {
+  return `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
+}
+
+/**
+ * Detecta si una URL es una miniatura automática de YouTube (por ejemplo, la antigua hqdefault.jpg con franjas negras).
+ */
+export function isAutoYouTubeThumbnailUrl(url: string): boolean {
+  if (!url) return false;
+  return /^https?:\/\/(?:img\.youtube\.com|i\.ytimg\.com)\/vi\/[a-zA-Z0-9_-]{11}\/(?:hqdefault|sddefault|default|mqdefault|maxresdefault)\.jpg(?:\?.*)?$/i.test(
+    url.trim()
+  );
+}
+
+/**
+ * Devuelve las dimensiones de referencia exactas para evitar huecos en el mosaico:
+ * 1280x720 para videos normales (16:9) y 720x1280 para Shorts (9:16).
+ */
+export function getYouTubeCardDimensions(url: string): { width: number; height: number } {
+  return isYouTubeShortsUrl(url) ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
 }
 
 /**
