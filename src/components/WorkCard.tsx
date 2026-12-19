@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import { Play, Images } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { Trabajo } from '../types/portfolio';
-import { extractYouTubeId, getYouTubeThumbnailUrl } from '../utils/portfolioLogic';
+import {
+  extractYouTubeId,
+  getYouTubeThumbnailUrl,
+  resolveVideoOrigen,
+} from '../utils/portfolioLogic';
 
 interface WorkCardProps {
   trabajo: Trabajo;
@@ -9,10 +13,23 @@ interface WorkCardProps {
   onSelect: (trabajo: Trabajo) => void;
 }
 
-export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, subtitle, onSelect }) => {
+const TikTokIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+    className={className}
+  >
+    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+  </svg>
+);
+
+export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, onSelect }) => {
   const [imgError, setImgError] = useState(false);
 
-  const youtubeId = trabajo.tipo === 'video' ? extractYouTubeId(trabajo.archivoUrl) : null;
+  const videoOrigin = trabajo.tipo === 'video' ? resolveVideoOrigen(trabajo) : null;
+  const isTikTok = videoOrigin === 'tiktok';
+  const youtubeId = videoOrigin === 'youtube' ? extractYouTubeId(trabajo.archivoUrl) : null;
   const fallbackYoutubeThumb = youtubeId ? getYouTubeThumbnailUrl(youtubeId) : '';
 
   const coverSrc =
@@ -21,87 +38,90 @@ export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, subtitle, onSelect 
       : trabajo.portadaUrl || trabajo.imagenesUrls[0] || trabajo.archivoUrl;
 
   const galleryCount = trabajo.imagenesUrls?.length || 1;
+  const hasDimensions =
+    typeof trabajo.portadaWidth === 'number' &&
+    typeof trabajo.portadaHeight === 'number' &&
+    trabajo.portadaWidth > 0 &&
+    trabajo.portadaHeight > 0;
 
   return (
     <button
       type="button"
       onClick={() => onSelect(trabajo)}
       aria-label={`Ver trabajo: ${trabajo.titulo}`}
-      className="group text-left w-full border border-neutral-800 bg-[#0A0A0A] hover:border-neutral-500 focus-visible:outline-none focus-visible:border-white transition-colors duration-300 flex flex-col overflow-hidden cursor-pointer"
+      data-testid={`work-card-${trabajo.id}`}
+      className="group relative block w-full text-left break-inside-avoid mb-3 sm:mb-4 rounded-lg border border-neutral-800 bg-[#0A0A0A] hover:border-neutral-500 focus-visible:outline-none focus-visible:border-white transition-colors duration-300 overflow-hidden cursor-pointer"
     >
-      {/* Contenedor multimedia: solo imagen de portada con loading="lazy", jamás descarga el video aquí */}
-      <div className="relative w-full aspect-video bg-neutral-950 overflow-hidden">
+      {/* Contenedor multimedia: respeta la proporción natural de la portada sin recortarla ni provocar saltos */}
+      <div
+        className="relative w-full bg-neutral-950 overflow-hidden"
+        style={
+          hasDimensions
+            ? { aspectRatio: `${trabajo.portadaWidth} / ${trabajo.portadaHeight}` }
+            : undefined
+        }
+      >
         {!imgError && coverSrc ? (
           <img
             src={coverSrc}
             alt={trabajo.titulo}
+            width={hasDimensions ? trabajo.portadaWidth : undefined}
+            height={hasDimensions ? trabajo.portadaHeight : undefined}
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
-            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+            className="w-full h-auto block transition-transform duration-500 ease-out group-hover:scale-[1.02]"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-neutral-950 text-neutral-400">
-            <span className="text-xs uppercase tracking-widest mb-1">
-              {youtubeId ? 'YouTube' : trabajo.tipo === 'video' ? 'Video' : 'Imagen'}
+          <div className="w-full aspect-[4/3] flex flex-col items-center justify-center p-5 text-center bg-neutral-950 text-neutral-400">
+            <span className="text-[11px] uppercase tracking-widest mb-1">
+              {isTikTok ? 'TikTok' : trabajo.tipo === 'video' ? 'Video' : 'Imagen'}
             </span>
-            <span className="text-sm font-medium text-neutral-200 line-clamp-2">{trabajo.titulo}</span>
+            <span className="text-xs sm:text-sm font-medium text-neutral-200 line-clamp-2">
+              {trabajo.titulo}
+            </span>
           </div>
         )}
 
-        {/* Scrim sutil e indicador de medio */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-80 group-hover:opacity-60 transition-opacity duration-300" />
-
+        {/* Indicadores discretos en la esquina superior derecha */}
         {trabajo.tipo === 'video' && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="w-12 h-12 rounded-full bg-black/80 border border-white/60 text-white flex items-center justify-center transition-transform duration-300 group-hover:scale-110 group-hover:bg-white group-hover:text-black">
-              <Play className="w-5 h-5 fill-current ml-0.5" />
-            </div>
+          <div
+            className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5 pointer-events-none"
+            aria-hidden="true"
+          >
+            {isTikTok && (
+              <span
+                data-testid="badge-tiktok"
+                className="w-6 h-6 rounded-md bg-black/80 border border-white/25 text-white flex items-center justify-center"
+              >
+                <TikTokIcon className="w-3.5 h-3.5" />
+              </span>
+            )}
+            <span
+              data-testid="badge-play"
+              className="w-6 h-6 rounded-md bg-black/80 border border-white/25 text-white flex items-center justify-center"
+            >
+              <Play className="w-3 h-3 fill-current ml-0.5" />
+            </span>
           </div>
         )}
 
         {trabajo.tipo === 'imagen' && galleryCount > 1 && (
-          <div className="absolute bottom-3 right-3 bg-black/85 border border-neutral-700 px-2.5 py-1 text-xs text-neutral-200 flex items-center gap-1.5 tabular-nums">
-            <Images className="w-3.5 h-3.5" />
-            <span>{galleryCount}</span>
+          <div
+            data-testid="badge-gallery-counter"
+            aria-hidden="true"
+            className="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-md bg-black/80 border border-white/25 text-[11px] font-medium text-white tabular-nums pointer-events-none"
+          >
+            1/{galleryCount}
           </div>
         )}
-      </div>
 
-      {/* Información en blanco, negro y gris (sin píldoras estáticas) */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-2 border-t border-neutral-900">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-xs text-neutral-400">
-            <span>{youtubeId ? 'YouTube' : trabajo.tipo === 'video' ? 'Video' : 'Imagen'}</span>
-            {trabajo.tipo === 'imagen' && galleryCount > 1 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="tabular-nums">{galleryCount} imágenes</span>
-              </>
-            )}
-            {subtitle && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="truncate">{subtitle}</span>
-              </>
-            )}
-            {trabajo.destacado && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-neutral-200">Destacado</span>
-              </>
-            )}
-          </div>
-          <h3 className="text-base sm:text-lg font-medium text-white tracking-tight group-hover:text-neutral-200 transition-colors line-clamp-2">
+        {/* Oscurecimiento sutil y título visible al pasar el mouse o tocar en celular */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/15 opacity-0 group-hover:opacity-100 group-active:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200 flex items-end p-3 sm:p-3.5 pointer-events-none">
+          <h3 className="text-xs sm:text-sm font-medium text-white tracking-tight leading-snug line-clamp-2">
             {trabajo.titulo}
           </h3>
         </div>
-
-        {trabajo.descripcion && (
-          <p className="text-xs sm:text-sm text-neutral-400 line-clamp-2 leading-relaxed">
-            {trabajo.descripcion}
-          </p>
-        )}
       </div>
     </button>
   );

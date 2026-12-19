@@ -128,9 +128,14 @@
           "description": "Tipo de medio: video o imagen",
           "enum": ["video", "imagen"]
         },
+        "videoOrigen": {
+          "type": "string",
+          "description": "Origen del video cuando tipo == video: mp4 (archivo directo) o tiktok (enlace de TikTok)",
+          "enum": ["mp4", "tiktok"]
+        },
         "archivoUrl": {
           "type": "string",
-          "description": "Enlace directo del archivo principal (.mp4 o primera imagen)",
+          "description": "Enlace directo del archivo principal (.mp4, enlace de TikTok o primera imagen)",
           "minLength": 1,
           "maxLength": 1000
         },
@@ -143,6 +148,14 @@
           "description": "Enlace de imagen de portada (obligatorio para videos)",
           "minLength": 1,
           "maxLength": 1000
+        },
+        "portadaWidth": {
+          "type": "number",
+          "description": "Ancho natural en píxeles de la imagen de portada para evitar saltos de diseño"
+        },
+        "portadaHeight": {
+          "type": "number",
+          "description": "Alto natural en píxeles de la imagen de portada para evitar saltos de diseño"
         },
         "descripcion": {
           "type": "string",

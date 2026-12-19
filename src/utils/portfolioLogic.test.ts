@@ -4,6 +4,9 @@ import {
   slugify,
   extractYouTubeId,
   getYouTubeThumbnailUrl,
+  isTikTokUrl,
+  extractTikTokVideoId,
+  resolveVideoOrigen,
   parseMultilineUrls,
   validateTrabajoInput,
   filterStandaloneTrabajos,
@@ -45,10 +48,44 @@ test('parseMultilineUrls splits lines, trims whitespace, and ignores empty lines
   ]);
 });
 
-test('validateTrabajoInput allows YouTube videos without manual cover image and requires cover for raw MP4', () => {
+test('TikTok URL parsing and resolveVideoOrigen detect TikTok, YouTube, and MP4 accurately', () => {
+  assert.equal(isTikTokUrl('https://www.tiktok.com/@luissandoval/video/7345678901234567890'), true);
+  assert.equal(isTikTokUrl('https://res.cloudinary.com/demo/video/upload/reel.mp4'), false);
+  assert.equal(
+    extractTikTokVideoId('https://www.tiktok.com/@luissandoval/video/7345678901234567890?is_from_webapp=1'),
+    '7345678901234567890'
+  );
+  assert.equal(extractTikTokVideoId('https://vm.tiktok.com/ZM6abcdef/'), null);
+  assert.equal(
+    resolveVideoOrigen({
+      tipo: 'video',
+      videoOrigen: 'tiktok',
+      archivoUrl: 'https://www.tiktok.com/@user/video/7345678901234567890',
+    }),
+    'tiktok'
+  );
+  assert.equal(
+    resolveVideoOrigen({
+      tipo: 'video',
+      videoOrigen: 'mp4',
+      archivoUrl: 'https://res.cloudinary.com/demo/video/upload/reel.mp4',
+    }),
+    'mp4'
+  );
+  assert.equal(
+    resolveVideoOrigen({
+      tipo: 'video',
+      archivoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    }),
+    'youtube'
+  );
+});
+
+test('validateTrabajoInput requires cover image for both mp4 and tiktok video origins and validates TikTok URLs', () => {
   const missingCoverMp4 = validateTrabajoInput({
     titulo: 'Reel Comercial',
     tipo: 'video',
+    videoOrigen: 'mp4',
     archivoRaw: 'https://res.cloudinary.com/demo/video/upload/reel.mp4',
     portadaUrl: '   ',
     perteneceTipo: 'cliente',
@@ -56,19 +93,43 @@ test('validateTrabajoInput allows YouTube videos without manual cover image and 
   });
   assert.equal(missingCoverMp4.valid, false);
 
-  const validYouTubeWithoutManualCover = validateTrabajoInput({
-    titulo: 'Documental YouTube',
+  const missingCoverTikTok = validateTrabajoInput({
+    titulo: 'Edit Vertical TikTok',
     tipo: 'video',
-    archivoRaw: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    videoOrigen: 'tiktok',
+    archivoRaw: 'https://www.tiktok.com/@usuario/video/7345678901234567890',
     portadaUrl: '',
     perteneceTipo: 'cliente',
     clienteId: 'cliente-1',
   });
-  assert.equal(validYouTubeWithoutManualCover.valid, true);
+  assert.equal(missingCoverTikTok.valid, false);
+
+  const invalidTikTokUrl = validateTrabajoInput({
+    titulo: 'Edit Vertical TikTok',
+    tipo: 'video',
+    videoOrigen: 'tiktok',
+    archivoRaw: 'https://res.cloudinary.com/demo/video/upload/reel.mp4',
+    portadaUrl: 'https://res.cloudinary.com/demo/image/upload/cover.jpg',
+    perteneceTipo: 'cliente',
+    clienteId: 'cliente-1',
+  });
+  assert.equal(invalidTikTokUrl.valid, false);
+
+  const validTikTokWithCover = validateTrabajoInput({
+    titulo: 'Edit Vertical TikTok',
+    tipo: 'video',
+    videoOrigen: 'tiktok',
+    archivoRaw: 'https://www.tiktok.com/@usuario/video/7345678901234567890',
+    portadaUrl: 'https://res.cloudinary.com/demo/image/upload/cover.jpg',
+    perteneceTipo: 'cliente',
+    clienteId: 'cliente-1',
+  });
+  assert.equal(validTikTokWithCover.valid, true);
 
   const missingClient = validateTrabajoInput({
     titulo: 'Reel Comercial',
     tipo: 'video',
+    videoOrigen: 'mp4',
     archivoRaw: 'https://res.cloudinary.com/demo/video/upload/reel.mp4',
     portadaUrl: 'https://res.cloudinary.com/demo/image/upload/cover.jpg',
     perteneceTipo: 'cliente',

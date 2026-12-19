@@ -28,15 +28,19 @@ export interface Categoria {
 }
 
 export type TipoTrabajo = 'video' | 'imagen';
+export type VideoOrigen = 'mp4' | 'tiktok';
 export type PerteneceTipo = 'cliente' | 'categoria';
 
 export interface Trabajo {
   id: string;
   titulo: string;
   tipo: TipoTrabajo;
+  videoOrigen?: VideoOrigen;
   archivoUrl: string;
   imagenesUrls: string[];
   portadaUrl: string;
+  portadaWidth?: number;
+  portadaHeight?: number;
   descripcion: string;
   perteneceTipo: PerteneceTipo;
   clienteId: string;

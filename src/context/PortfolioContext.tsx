@@ -38,9 +38,11 @@ import {
 import {
   extractYouTubeId,
   getYouTubeThumbnailUrl,
+  isTikTokUrl,
   reorderList,
   slugify,
 } from '../utils/portfolioLogic';
+import { measureImageDimensions } from '../utils/imageDimensions';
 
 interface PortfolioContextValue {
   clientes: Cliente[];
@@ -407,12 +409,49 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ? (input.portadaUrl.trim() || ytThumb || primaryUrl).slice(0, 1000)
         : (input.portadaUrl.trim() || primaryUrl).slice(0, 1000);
 
+    // Detectar y guardar ancho y alto natural de la portada para evitar saltos de diseño al cargar
+    let portadaWidth =
+      typeof input.portadaWidth === 'number' && input.portadaWidth > 0 && input.portadaWidth <= 20000
+        ? Math.round(input.portadaWidth)
+        : undefined;
+    let portadaHeight =
+      typeof input.portadaHeight === 'number' && input.portadaHeight > 0 && input.portadaHeight <= 20000
+        ? Math.round(input.portadaHeight)
+        : undefined;
+
+    if (!portadaWidth || !portadaHeight) {
+      if (
+        existing &&
+        existing.portadaUrl === safePortada &&
+        existing.portadaWidth &&
+        existing.portadaHeight
+      ) {
+        portadaWidth = existing.portadaWidth;
+        portadaHeight = existing.portadaHeight;
+      } else {
+        const measured = await measureImageDimensions(safePortada);
+        if (measured) {
+          portadaWidth = measured.width;
+          portadaHeight = measured.height;
+        }
+      }
+    }
+
+    const resolvedVideoOrigen =
+      input.tipo === 'video'
+        ? input.videoOrigen === 'tiktok' || isTikTokUrl(primaryUrl)
+          ? 'tiktok'
+          : 'mp4'
+        : undefined;
+
     const payload: Omit<Trabajo, 'id'> = {
       titulo: input.titulo.trim().slice(0, 160),
       tipo: input.tipo,
+      ...(resolvedVideoOrigen ? { videoOrigen: resolvedVideoOrigen } : {}),
       archivoUrl: primaryUrl,
       imagenesUrls: safeImagenes,
       portadaUrl: safePortada,
+      ...(portadaWidth && portadaHeight ? { portadaWidth, portadaHeight } : {}),
       descripcion: (input.descripcion || '').trim().slice(0, 1000),
       perteneceTipo: input.perteneceTipo,
       clienteId: input.perteneceTipo === 'cliente' ? input.clienteId.trim().slice(0, 128) : '',

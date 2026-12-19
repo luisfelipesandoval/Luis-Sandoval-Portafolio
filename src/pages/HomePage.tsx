@@ -775,18 +775,14 @@ export const HomePage: React.FC = () => {
           </div>
 
           {loading && displayedTrabajos.length === 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[0, 1, 2].map((idx) => (
+            <div className="columns-2 md:columns-3 lg:columns-4 gap-3 sm:gap-4">
+              {[0, 1, 2, 3].map((idx) => (
                 <div
                   key={idx}
-                  className="border border-neutral-900 bg-[#0A0A0A] animate-pulse"
-                >
-                  <div className="aspect-video bg-neutral-900" />
-                  <div className="p-4 space-y-2">
-                    <div className="h-3 w-24 bg-neutral-900" />
-                    <div className="h-4 w-40 bg-neutral-900" />
-                  </div>
-                </div>
+                  className={`break-inside-avoid mb-3 sm:mb-4 rounded-lg border border-neutral-900 bg-[#0A0A0A] animate-pulse overflow-hidden ${
+                    idx % 2 === 0 ? 'aspect-[4/3]' : 'aspect-[3/4]'
+                  }`}
+                />
               ))}
             </div>
           ) : displayedTrabajos.length === 0 ? (
@@ -794,7 +790,10 @@ export const HomePage: React.FC = () => {
               No hay trabajos en este filtro por el momento.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div
+              data-testid="masonry-grid"
+              className="columns-2 md:columns-3 lg:columns-4 gap-3 sm:gap-4"
+            >
               {displayedTrabajos.map((trabajo) => {
                 const ownerCliente =
                   trabajo.perteneceTipo === 'cliente'

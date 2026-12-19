@@ -15,9 +15,11 @@ import {
 } from 'lucide-react';
 import { Trabajo } from '../types/portfolio';
 import {
+  extractTikTokVideoId,
   extractYouTubeId,
   formatVideoTime,
   isYouTubeShortsUrl,
+  resolveVideoOrigen,
 } from '../utils/portfolioLogic';
 import { resolvePlayableVideoUrl } from '../utils/demoVideoGenerator';
 
@@ -25,6 +27,17 @@ interface WorkViewerModalProps {
   trabajo: Trabajo | null;
   onClose: () => void;
 }
+
+const TikTokLogo: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+    className={className}
+  >
+    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+  </svg>
+);
 
 export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClose }) => {
   // Estado para galería de imágenes y zoom
@@ -44,6 +57,19 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
   const [duration, setDuration] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  // Estado para incrustado oficial de TikTok (script cargado bajo demanda únicamente al abrir)
+  const tiktokContainerRef = useRef<HTMLDivElement | null>(null);
+  const [tiktokStatus, setTiktokStatus] = useState<'idle' | 'loading' | 'loaded' | 'failed'>('idle');
+
+  const videoOrigin = trabajo && trabajo.tipo === 'video' ? resolveVideoOrigen(trabajo) : null;
+  const isTikTok = videoOrigin === 'tiktok';
+  const tiktokVideoId =
+    trabajo && isTikTok ? extractTikTokVideoId(trabajo.archivoUrl) : null;
+  const youtubeId =
+    trabajo && videoOrigin === 'youtube' ? extractYouTubeId(trabajo.archivoUrl) : null;
+  const isShorts =
+    trabajo && videoOrigin === 'youtube' ? isYouTubeShortsUrl(trabajo.archivoUrl) : false;
+
   useEffect(() => {
     setCurrentImageIdx(0);
     setIsZoomed(false);
@@ -55,12 +81,92 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
     setIsMuted(false);
     setCurrentTime(0);
     setDuration(0);
+    setTiktokStatus('idle');
   }, [trabajo]);
 
-  const youtubeId =
-    trabajo && trabajo.tipo === 'video' ? extractYouTubeId(trabajo.archivoUrl) : null;
-  const isShorts =
-    trabajo && trabajo.tipo === 'video' ? isYouTubeShortsUrl(trabajo.archivoUrl) : false;
+  // Carga bajo demanda del script oficial de TikTok únicamente al abrir un video de TikTok
+  useEffect(() => {
+    if (!trabajo || !isTikTok) {
+      return;
+    }
+
+    if (!tiktokVideoId) {
+      setTiktokStatus('failed');
+      return;
+    }
+
+    let cancelled = false;
+    setTiktokStatus('loading');
+
+    const checkIframeReady = () => {
+      if (cancelled) return false;
+      const container = tiktokContainerRef.current;
+      if (container && container.querySelector('iframe')) {
+        setTiktokStatus('loaded');
+        return true;
+      }
+      return false;
+    };
+
+    const observer = new MutationObserver(() => {
+      if (checkIframeReady()) {
+        observer.disconnect();
+      }
+    });
+
+    if (tiktokContainerRef.current) {
+      observer.observe(tiktokContainerRef.current, {
+        childList: true,
+        subtree: true,
+      });
+    }
+
+    const existingTikTokEmbed = (
+      window as unknown as {
+        tiktokEmbed?: { lib?: { render?: (nodes: Element[]) => void } };
+      }
+    ).tiktokEmbed;
+
+    let script: HTMLScriptElement | null = null;
+    const blockquoteEl = tiktokContainerRef.current?.querySelector('blockquote.tiktok-embed');
+
+    if (existingTikTokEmbed?.lib?.render && blockquoteEl) {
+      try {
+        existingTikTokEmbed.lib.render([blockquoteEl]);
+      } catch {
+        if (!cancelled) setTiktokStatus('failed');
+      }
+    } else {
+      const previousScripts = document.querySelectorAll('script[data-tiktok-embed="true"]');
+      previousScripts.forEach((node) => node.remove());
+
+      script = document.createElement('script');
+      script.src = 'https://www.tiktok.com/embed.js';
+      script.async = true;
+      script.setAttribute('data-tiktok-embed', 'true');
+      script.onerror = () => {
+        if (!cancelled) {
+          setTiktokStatus('failed');
+        }
+      };
+      document.body.appendChild(script);
+    }
+
+    const fallbackTimer = window.setTimeout(() => {
+      if (!cancelled && !checkIframeReady()) {
+        setTiktokStatus('failed');
+      }
+    }, 4500);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(fallbackTimer);
+      observer.disconnect();
+      if (script) {
+        script.remove();
+      }
+    };
+  }, [trabajo, isTikTok, tiktokVideoId]);
 
   useEffect(() => {
     if (!trabajo) return;
@@ -76,14 +182,14 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
           setIsZoomed(false);
           setCurrentImageIdx((prev) => (prev - 1 + imgs.length) % imgs.length);
         }
-      } else if (trabajo.tipo === 'video' && !youtubeId && e.key === ' ') {
+      } else if (trabajo.tipo === 'video' && videoOrigin === 'mp4' && e.key === ' ') {
         e.preventDefault();
         handleTogglePlay();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [trabajo, videoStarted, isPlaying, youtubeId]);
+  }, [trabajo, videoStarted, isPlaying, videoOrigin]);
 
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -180,7 +286,7 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
       aria-label={`Visor: ${trabajo.titulo}`}
       className="fixed inset-0 z-50 bg-black/95 flex flex-col justify-between p-4 sm:p-6 overflow-y-auto"
       onContextMenu={(e) => {
-        if (trabajo.tipo === 'video' && !youtubeId) {
+        if (trabajo.tipo === 'video' && videoOrigin === 'mp4') {
           e.preventDefault();
         }
       }}
@@ -188,7 +294,15 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
       {/* Barra superior del visor */}
       <div className="flex items-center justify-between gap-4 border-b border-neutral-800 pb-4 shrink-0">
         <div className="flex items-center gap-3 text-xs text-neutral-400">
-          <span>{youtubeId ? 'Video de YouTube' : trabajo.tipo === 'video' ? 'Video' : 'Imagen'}</span>
+          <span>
+            {isTikTok
+              ? 'Video de TikTok'
+              : youtubeId
+                ? 'Video de YouTube'
+                : trabajo.tipo === 'video'
+                  ? 'Video'
+                  : 'Imagen'}
+          </span>
           {trabajo.tipo === 'imagen' && images.length > 1 && (
             <>
               <span aria-hidden="true">·</span>
@@ -200,6 +314,17 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
         </div>
 
         <div className="flex items-center gap-2">
+          {isTikTok && (
+            <a
+              href={trabajo.archivoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 border border-neutral-700 text-xs text-neutral-200 hover:border-white hover:text-white transition-colors inline-flex items-center gap-1.5"
+            >
+              <span>Ver en TikTok</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+          )}
           {youtubeId && (
             <a
               href={`https://www.youtube.com/watch?v=${youtubeId}`}
@@ -233,8 +358,8 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
         </div>
       </div>
 
-      {/* Área central del medio (Imágenes, Video de YouTube incrustado o Video MP4 nativo) */}
-      <div className="relative flex-1 flex items-center justify-center my-4 min-h-[320px] select-none">
+      {/* Área central del medio: sin recortes, horizontales al ancho y verticales al alto */}
+      <div className="relative flex-1 flex items-center justify-center my-4 min-h-0 select-none">
         {trabajo.tipo === 'imagen' ? (
           <div className="relative w-full h-full flex items-center justify-center">
             {images.length > 1 && (
@@ -253,8 +378,8 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
 
             <div
               onClick={() => setIsZoomed((z) => !z)}
-              className={`max-w-5xl max-h-[75vh] overflow-auto flex items-center justify-center transition-transform duration-300 ${
-                isZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'
+              className={`w-full max-w-6xl max-h-[76vh] flex items-center justify-center ${
+                isZoomed ? 'overflow-auto cursor-zoom-out' : 'overflow-hidden cursor-zoom-in'
               }`}
             >
               {!imgError && activeImage ? (
@@ -263,8 +388,10 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
                   alt={`${trabajo.titulo} (${currentImageIdx + 1})`}
                   referrerPolicy="no-referrer"
                   onError={() => setImgError(true)}
-                  className={`transition-transform duration-300 object-contain ${
-                    isZoomed ? 'scale-150 max-h-none' : 'max-h-[72vh] w-auto'
+                  className={`transition-transform duration-300 block object-contain ${
+                    isZoomed
+                      ? 'scale-150 max-h-none max-w-none'
+                      : 'max-w-full max-h-[76vh] w-auto h-auto'
                   }`}
                 />
               ) : (
@@ -288,12 +415,81 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
               </button>
             )}
           </div>
+        ) : isTikTok ? (
+          /* Incrustado oficial de TikTok centrado en formato vertical, con respaldo si falla */
+          <div className="w-full flex flex-col items-center justify-center max-h-[78vh]">
+            {tiktokStatus === 'failed' ? (
+              <div
+                data-testid="tiktok-fallback"
+                className="w-full max-w-sm rounded-lg border border-neutral-800 bg-[#0A0A0A] p-6 sm:p-8 flex flex-col items-center text-center gap-5"
+              >
+                {trabajo.portadaUrl && (
+                  <img
+                    src={trabajo.portadaUrl}
+                    alt={trabajo.titulo}
+                    referrerPolicy="no-referrer"
+                    className="max-h-56 w-auto max-w-full object-contain rounded-md border border-neutral-800"
+                  />
+                )}
+                <div className="flex flex-col items-center gap-2">
+                  <TikTokLogo className="w-6 h-6 text-white" />
+                  <p className="text-sm text-neutral-300">
+                    No se pudo cargar el video incrustado de TikTok.
+                  </p>
+                </div>
+                <a
+                  href={trabajo.archivoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-black text-sm font-medium rounded-md hover:bg-neutral-200 transition-colors"
+                >
+                  <span>Ver en TikTok</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </a>
+              </div>
+            ) : (
+              <div className="w-full max-w-[360px] max-h-[78vh] overflow-y-auto flex flex-col items-center justify-center">
+                {tiktokStatus === 'loading' && (
+                  <div className="flex flex-col items-center gap-3 py-6 text-neutral-400">
+                    <TikTokLogo className="w-6 h-6 text-white animate-pulse" />
+                    <p className="text-xs">Cargando video de TikTok...</p>
+                  </div>
+                )}
+                <div
+                  ref={tiktokContainerRef}
+                  data-testid="tiktok-embed-container"
+                  className="w-full flex items-center justify-center"
+                >
+                  <blockquote
+                    key={tiktokVideoId || trabajo.id}
+                    className="tiktok-embed"
+                    cite={trabajo.archivoUrl}
+                    data-video-id={tiktokVideoId || undefined}
+                    style={{ maxWidth: '325px', minWidth: '280px', margin: '0 auto' }}
+                  >
+                    <section>
+                      <a
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        href={trabajo.archivoUrl}
+                        className="sr-only"
+                      >
+                        {trabajo.titulo}
+                      </a>
+                    </section>
+                  </blockquote>
+                </div>
+              </div>
+            )}
+          </div>
         ) : youtubeId ? (
-          /* Reproductor de YouTube incrustado bajo demanda (solo se carga al abrir este visor) */
+          /* Reproductor de YouTube incrustado bajo demanda */
           <div
-            className={`w-full ${
-              isShorts ? 'max-w-sm aspect-[9/16]' : 'max-w-4xl aspect-video'
-            } bg-black border border-neutral-800 overflow-hidden`}
+            className={`${
+              isShorts
+                ? 'h-[74vh] max-h-[74vh] w-auto aspect-[9/16] max-w-full'
+                : 'w-full max-w-5xl aspect-video max-h-[74vh]'
+            } bg-black border border-neutral-800 rounded-lg overflow-hidden`}
           >
             <iframe
               src={`https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1`}
@@ -304,13 +500,22 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
             />
           </div>
         ) : (
-          /* Reproductor de video propio con <video> nativo para archivos MP4 directos */
+          /* Reproductor de video propio para archivos MP4 directos, ajustado sin recortes */
           <div
             ref={playerContainerRef}
             onContextMenu={(e) => e.preventDefault()}
-            className="w-full max-w-4xl flex flex-col items-center justify-center bg-[#050505] border border-neutral-800"
+            className="w-full max-w-5xl flex flex-col items-center justify-center gap-3"
           >
-            <div className="relative w-full flex items-center justify-center bg-black min-h-[280px] sm:min-h-[420px] max-h-[74vh] overflow-hidden">
+            <div className="relative inline-flex items-center justify-center max-w-full max-h-[68vh] bg-black border border-neutral-800 rounded-lg overflow-hidden">
+              {!videoStarted && trabajo.portadaUrl && (
+                <img
+                  src={trabajo.portadaUrl}
+                  alt={trabajo.titulo}
+                  referrerPolicy="no-referrer"
+                  onClick={handleTogglePlay}
+                  className="max-w-full max-h-[68vh] w-auto h-auto object-contain block cursor-pointer"
+                />
+              )}
               <video
                 ref={videoRef}
                 src={videoStarted ? resolvedVideoSrc : undefined}
@@ -340,7 +545,11 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
                 onEnded={() => setIsPlaying(false)}
-                className="max-h-[70vh] w-auto max-w-full object-contain cursor-pointer"
+                className={
+                  videoStarted || !trabajo.portadaUrl
+                    ? 'max-w-full max-h-[68vh] w-auto h-auto object-contain block cursor-pointer'
+                    : 'hidden'
+                }
               />
 
               {(!videoStarted || !isPlaying) && (
@@ -364,7 +573,7 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
 
             <div
               onContextMenu={(e) => e.preventDefault()}
-              className="w-full px-4 py-3 bg-[#0A0A0A] border-t border-neutral-800 flex items-center gap-3 sm:gap-4"
+              className="w-full max-w-3xl px-4 py-3 bg-[#0A0A0A] border border-neutral-800 rounded-lg flex items-center gap-3 sm:gap-4"
             >
               <button
                 type="button"

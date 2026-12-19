@@ -21,11 +21,12 @@ import {
   Testimonio,
   TipoTrabajo,
   Trabajo,
+  VideoOrigen,
 } from '../types/portfolio';
 import {
-  extractYouTubeId,
-  getYouTubeThumbnailUrl,
+  isTikTokUrl,
   parseMultilineUrls,
+  resolveVideoOrigen,
   slugify,
   validateCategoriaInput,
   validateClienteInput,
@@ -70,6 +71,7 @@ export const AdminPage: React.FC = () => {
   const [editingTrabajoId, setEditingTrabajoId] = useState<string | null>(null);
   const [trabTitulo, setTrabTitulo] = useState('');
   const [trabTipo, setTrabTipo] = useState<TipoTrabajo>('video');
+  const [trabVideoOrigen, setTrabVideoOrigen] = useState<VideoOrigen>('mp4');
   const [trabArchivoRaw, setTrabArchivoRaw] = useState('');
   const [trabPortadaUrl, setTrabPortadaUrl] = useState('');
   const [trabDescripcion, setTrabDescripcion] = useState('');
@@ -78,6 +80,7 @@ export const AdminPage: React.FC = () => {
   const [trabCategoriaId, setTrabCategoriaId] = useState(categorias[0]?.id || '');
   const [trabVisible, setTrabVisible] = useState(true);
   const [trabDestacado, setTrabDestacado] = useState(false);
+  const [savingTrabajo, setSavingTrabajo] = useState(false);
 
   // Estado formulario Cliente
   const [editingClienteId, setEditingClienteId] = useState<string | null>(null);
@@ -103,6 +106,7 @@ export const AdminPage: React.FC = () => {
     setEditingTrabajoId(null);
     setTrabTitulo('');
     setTrabTipo('video');
+    setTrabVideoOrigen('mp4');
     setTrabArchivoRaw('');
     setTrabPortadaUrl('');
     setTrabDescripcion('');
@@ -118,6 +122,11 @@ export const AdminPage: React.FC = () => {
     setEditingTrabajoId(t.id);
     setTrabTitulo(t.titulo);
     setTrabTipo(t.tipo);
+    setTrabVideoOrigen(
+      t.tipo === 'video' && (t.videoOrigen === 'tiktok' || isTikTokUrl(t.archivoUrl))
+        ? 'tiktok'
+        : 'mp4'
+    );
     setTrabArchivoRaw(
       t.tipo === 'imagen' && t.imagenesUrls?.length > 0
         ? t.imagenesUrls.join('\n')
@@ -135,11 +144,13 @@ export const AdminPage: React.FC = () => {
 
   const handleSaveTrabajo = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingTrabajo) return;
     setErrorMsg(null);
 
     const validation = validateTrabajoInput({
       titulo: trabTitulo,
       tipo: trabTipo,
+      videoOrigen: trabTipo === 'video' ? trabVideoOrigen : undefined,
       archivoRaw: trabArchivoRaw,
       portadaUrl: trabPortadaUrl,
       descripcion: trabDescripcion,
@@ -155,30 +166,34 @@ export const AdminPage: React.FC = () => {
 
     const parsedUrls = parseMultilineUrls(trabArchivoRaw);
     const primaryUrl = parsedUrls[0];
-    const ytId = trabTipo === 'video' ? extractYouTubeId(primaryUrl) : null;
-    const ytThumb = ytId ? getYouTubeThumbnailUrl(ytId) : '';
     const effectivePortada =
       trabTipo === 'video'
-        ? trabPortadaUrl.trim() || ytThumb
+        ? trabPortadaUrl.trim()
         : trabPortadaUrl.trim() || primaryUrl;
 
-    await saveTrabajo({
-      id: editingTrabajoId || undefined,
-      titulo: trabTitulo,
-      tipo: trabTipo,
-      archivoUrl: primaryUrl,
-      imagenesUrls: parsedUrls,
-      portadaUrl: effectivePortada,
-      descripcion: trabDescripcion,
-      perteneceTipo: trabPerteneceTipo,
-      clienteId: trabPerteneceTipo === 'cliente' ? trabClienteId : '',
-      categoriaId: trabPerteneceTipo === 'categoria' ? trabCategoriaId : '',
-      visible: trabVisible,
-      destacado: trabDestacado,
-    });
+    setSavingTrabajo(true);
+    try {
+      await saveTrabajo({
+        id: editingTrabajoId || undefined,
+        titulo: trabTitulo,
+        tipo: trabTipo,
+        videoOrigen: trabTipo === 'video' ? trabVideoOrigen : undefined,
+        archivoUrl: primaryUrl,
+        imagenesUrls: parsedUrls,
+        portadaUrl: effectivePortada,
+        descripcion: trabDescripcion,
+        perteneceTipo: trabPerteneceTipo,
+        clienteId: trabPerteneceTipo === 'cliente' ? trabClienteId : '',
+        categoriaId: trabPerteneceTipo === 'categoria' ? trabCategoriaId : '',
+        visible: trabVisible,
+        destacado: trabDestacado,
+      });
 
-    resetTrabajoForm();
-    showFeedback('Trabajo guardado correctamente.');
+      resetTrabajoForm();
+      showFeedback('Trabajo guardado correctamente.');
+    } finally {
+      setSavingTrabajo(false);
+    }
   };
 
   const resetClienteForm = () => {
@@ -483,10 +498,46 @@ export const AdminPage: React.FC = () => {
                 </div>
               </div>
 
+              {trabTipo === 'video' && (
+                <div className="space-y-1.5">
+                  <span className="block text-xs text-neutral-300">Origen del video</span>
+                  <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Origen del video">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={trabVideoOrigen === 'mp4'}
+                      onClick={() => setTrabVideoOrigen('mp4')}
+                      className={`py-2 px-2 text-xs font-medium border transition-colors cursor-pointer ${
+                        trabVideoOrigen === 'mp4'
+                          ? 'bg-white text-black border-white'
+                          : 'bg-black text-neutral-300 border-neutral-800 hover:border-neutral-600'
+                      }`}
+                    >
+                      Archivo directo (.mp4)
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={trabVideoOrigen === 'tiktok'}
+                      onClick={() => setTrabVideoOrigen('tiktok')}
+                      className={`py-2 px-2 text-xs font-medium border transition-colors cursor-pointer ${
+                        trabVideoOrigen === 'tiktok'
+                          ? 'bg-white text-black border-white'
+                          : 'bg-black text-neutral-300 border-neutral-800 hover:border-neutral-600'
+                      }`}
+                    >
+                      Enlace de TikTok
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <label htmlFor="trab-archivo" className="block text-xs text-neutral-300">
                   {trabTipo === 'video'
-                    ? 'Enlace del video (YouTube o .mp4 directo)'
+                    ? trabVideoOrigen === 'tiktok'
+                      ? 'Enlace de TikTok'
+                      : 'Enlace del video (.mp4 directo)'
                     : 'Enlaces de imagen (uno por línea para galería)'}
                 </label>
                 {trabTipo === 'video' ? (
@@ -495,7 +546,11 @@ export const AdminPage: React.FC = () => {
                     type="text"
                     value={trabArchivoRaw}
                     onChange={(e) => setTrabArchivoRaw(e.target.value)}
-                    placeholder="https://www.youtube.com/watch?v=... o https://res.cloudinary.com/.../video.mp4"
+                    placeholder={
+                      trabVideoOrigen === 'tiktok'
+                        ? 'https://www.tiktok.com/@usuario/video/...'
+                        : 'https://res.cloudinary.com/.../video.mp4'
+                    }
                     className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-white"
                   />
                 ) : (
@@ -515,9 +570,7 @@ export const AdminPage: React.FC = () => {
               <div className="space-y-1.5">
                 <label htmlFor="trab-portada" className="block text-xs text-neutral-300">
                   Enlace de la imagen de portada{' '}
-                  {trabTipo === 'video'
-                    ? '(obligatorio para .mp4, automático en YouTube si se deja vacío)'
-                    : '(opcional)'}
+                  {trabTipo === 'video' ? '(obligatorio)' : '(opcional)'}
                 </label>
                 <input
                   id="trab-portada"
@@ -645,9 +698,14 @@ export const AdminPage: React.FC = () => {
 
               <button
                 type="submit"
-                className="w-full py-3 bg-white text-black text-sm font-medium hover:bg-neutral-200 transition-colors cursor-pointer"
+                disabled={savingTrabajo}
+                className="w-full py-3 bg-white text-black text-sm font-medium hover:bg-neutral-200 disabled:opacity-60 transition-colors cursor-pointer"
               >
-                {editingTrabajoId ? 'Guardar cambios' : 'Crear trabajo'}
+                {savingTrabajo
+                  ? 'Guardando...'
+                  : editingTrabajoId
+                    ? 'Guardar cambios'
+                    : 'Crear trabajo'}
               </button>
             </form>
 
@@ -658,6 +716,13 @@ export const AdminPage: React.FC = () => {
                   t.perteneceTipo === 'cliente'
                     ? `Cliente: ${clientes.find((c) => c.id === t.clienteId)?.nombre || t.clienteId}`
                     : `Categoría: ${categorias.find((c) => c.id === t.categoriaId)?.nombre || t.categoriaId}`;
+                const videoOrigin = t.tipo === 'video' ? resolveVideoOrigen(t) : null;
+                const tipoLabel =
+                  t.tipo === 'imagen'
+                    ? 'Imagen'
+                    : videoOrigin === 'tiktok'
+                      ? 'Video · TikTok'
+                      : 'Video';
 
                 return (
                   <div
@@ -674,7 +739,7 @@ export const AdminPage: React.FC = () => {
                       />
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-2 text-xs text-neutral-400">
-                          <span>{t.tipo === 'video' ? 'Video' : 'Imagen'}</span>
+                          <span>{tipoLabel}</span>
                           <span>·</span>
                           <span className="truncate">{ownerLabel}</span>
                           <span>·</span>

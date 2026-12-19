@@ -48,17 +48,34 @@ function isValidCliente(data: Record<string, unknown>): boolean {
 }
 
 function isValidTrabajo(data: Record<string, unknown>): boolean {
-  const keys = [
+  const requiredKeys = [
     'titulo', 'tipo', 'archivoUrl', 'imagenesUrls', 'portadaUrl',
     'descripcion', 'perteneceTipo', 'clienteId', 'categoriaId',
     'visible', 'destacado', 'orden', 'createdAt', 'updatedAt',
   ];
-  if (!hasExactKeys(data, keys)) return false;
+  const allowedKeys = [...requiredKeys, 'videoOrigen', 'portadaWidth', 'portadaHeight'];
+  const keys = Object.keys(data);
+  if (!requiredKeys.every((k) => keys.includes(k)) || !keys.every((k) => allowedKeys.includes(k))) {
+    return false;
+  }
   if (typeof data.titulo !== 'string' || data.titulo.length < 1 || data.titulo.length > 160) return false;
   if (data.tipo !== 'video' && data.tipo !== 'imagen') return false;
+  if ('videoOrigen' in data && data.videoOrigen !== 'mp4' && data.videoOrigen !== 'tiktok') return false;
   if (typeof data.archivoUrl !== 'string' || data.archivoUrl.length < 1 || data.archivoUrl.length > 1000) return false;
   if (!Array.isArray(data.imagenesUrls) || data.imagenesUrls.length < 1 || data.imagenesUrls.length > 20) return false;
   if (typeof data.portadaUrl !== 'string' || data.portadaUrl.length < 1 || data.portadaUrl.length > 1000) return false;
+  if (
+    'portadaWidth' in data &&
+    (typeof data.portadaWidth !== 'number' || data.portadaWidth <= 0 || data.portadaWidth > 20000)
+  ) {
+    return false;
+  }
+  if (
+    'portadaHeight' in data &&
+    (typeof data.portadaHeight !== 'number' || data.portadaHeight <= 0 || data.portadaHeight > 20000)
+  ) {
+    return false;
+  }
   if (typeof data.descripcion !== 'string' || data.descripcion.length > 1000) return false;
   if (data.perteneceTipo !== 'cliente' && data.perteneceTipo !== 'categoria') return false;
   if (typeof data.clienteId !== 'string' || data.clienteId.length > 128) return false;
@@ -158,4 +175,19 @@ test('Dirty Dozen #5-12: Schema, Shadow Fields, ID Poisoning, Array & Mutual Exc
   assert.equal(incomingCreatedAt === existingCreatedAt, false);
   // 12. Value type poisoning
   assert.equal(isValidTrabajo({ ...validTrabajoPayload, visible: 'true' }), false);
+});
+
+test('Trabajo optional fields: videoOrigen and portadaWidth/portadaHeight validate cleanly', () => {
+  assert.equal(
+    isValidTrabajo({
+      ...validTrabajoPayload,
+      videoOrigen: 'tiktok',
+      portadaWidth: 1080,
+      portadaHeight: 1920,
+    }),
+    true
+  );
+  assert.equal(isValidTrabajo({ ...validTrabajoPayload, videoOrigen: 'vimeo' }), false);
+  assert.equal(isValidTrabajo({ ...validTrabajoPayload, portadaWidth: -100 }), false);
+  assert.equal(isValidTrabajo({ ...validTrabajoPayload, portadaHeight: 99999 }), false);
 });

@@ -194,7 +194,10 @@ export const ClientPage: React.FC = () => {
               No hay trabajos de este tipo para {cliente.nombre}.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div
+              data-testid="masonry-grid"
+              className="columns-2 md:columns-3 lg:columns-4 gap-3 sm:gap-4"
+            >
               {clienteTrabajos.map((trabajo) => (
                 <WorkCard
                   key={trabajo.id}

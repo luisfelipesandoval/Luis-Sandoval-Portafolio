@@ -1,4 +1,12 @@
-import { Categoria, Cliente, PerteneceTipo, Testimonio, TipoTrabajo, Trabajo } from '../types/portfolio';
+import {
+  Categoria,
+  Cliente,
+  PerteneceTipo,
+  Testimonio,
+  TipoTrabajo,
+  Trabajo,
+  VideoOrigen,
+} from '../types/portfolio';
 
 export const ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
 
@@ -53,6 +61,40 @@ export function isYouTubeShortsUrl(url: string): boolean {
 
 export function getYouTubeThumbnailUrl(videoId: string): string {
   return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+}
+
+/**
+ * Comprueba si una URL corresponde a un enlace de TikTok.
+ */
+export function isTikTokUrl(url: string): boolean {
+  if (!url) return false;
+  return /https?:\/\/([a-z0-9-]+\.)?tiktok\.com\//i.test(url.trim());
+}
+
+/**
+ * Extrae el ID numérico del video desde un enlace de TikTok
+ * (ej. https://www.tiktok.com/@usuario/video/7123456789012345678).
+ */
+export function extractTikTokVideoId(url: string): string | null {
+  if (!isTikTokUrl(url)) return null;
+  const trimmed = url.trim();
+  const match = trimmed.match(/\/(?:video|photo|v|embed\/v2)\/(\d{6,25})/i);
+  return match && match[1] ? match[1] : null;
+}
+
+/**
+ * Determina el origen efectivo de reproducción de un trabajo de tipo video.
+ */
+export function resolveVideoOrigen(
+  trabajo: Pick<Trabajo, 'tipo' | 'archivoUrl' | 'videoOrigen'>
+): 'mp4' | 'tiktok' | 'youtube' {
+  if (trabajo.videoOrigen === 'tiktok' || isTikTokUrl(trabajo.archivoUrl)) {
+    return 'tiktok';
+  }
+  if (extractYouTubeId(trabajo.archivoUrl)) {
+    return 'youtube';
+  }
+  return 'mp4';
 }
 
 /**
@@ -131,6 +173,7 @@ export function validateCategoriaInput(input: {
 export function validateTrabajoInput(input: {
   titulo: string;
   tipo: TipoTrabajo;
+  videoOrigen?: VideoOrigen;
   archivoRaw: string;
   portadaUrl: string;
   descripcion?: string;
@@ -147,12 +190,17 @@ export function validateTrabajoInput(input: {
   }
 
   const urls = parseMultilineUrls(input.archivoRaw);
+  const videoOrigen: VideoOrigen =
+    input.videoOrigen === 'tiktok' ? 'tiktok' : 'mp4';
+
   if (urls.length === 0) {
     return {
       valid: false,
       error:
         input.tipo === 'video'
-          ? 'El enlace del video (YouTube o .mp4 directo) es obligatorio.'
+          ? videoOrigen === 'tiktok'
+            ? 'El enlace de TikTok es obligatorio.'
+            : 'El enlace del video (.mp4 directo) es obligatorio.'
           : 'Debes pegar al menos un enlace de imagen.',
     };
   }
@@ -162,12 +210,18 @@ export function validateTrabajoInput(input: {
     }
   }
 
-  const youtubeId = input.tipo === 'video' ? extractYouTubeId(urls[0]) : null;
-  const portada = input.portadaUrl.trim();
-  if (input.tipo === 'video' && !portada && !youtubeId) {
+  if (input.tipo === 'video' && videoOrigen === 'tiktok' && !isTikTokUrl(urls[0])) {
     return {
       valid: false,
-      error: 'El enlace de la imagen de portada es obligatorio para archivos .mp4 directos.',
+      error: 'Pega un enlace válido de TikTok (https://www.tiktok.com/@usuario/video/...).',
+    };
+  }
+
+  const portada = input.portadaUrl.trim();
+  if (input.tipo === 'video' && !portada) {
+    return {
+      valid: false,
+      error: 'El enlace de la imagen de portada es obligatorio para todos los videos.',
     };
   }
   if (portada.length > 1000) {

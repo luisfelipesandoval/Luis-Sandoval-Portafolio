@@ -81,16 +81,20 @@ service cloud.firestore {
           'visible', 'destacado', 'orden', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'titulo', 'tipo', 'archivoUrl', 'imagenesUrls', 'portadaUrl',
+          'titulo', 'tipo', 'videoOrigen', 'archivoUrl', 'imagenesUrls',
+          'portadaUrl', 'portadaWidth', 'portadaHeight',
           'descripcion', 'perteneceTipo', 'clienteId', 'categoriaId',
           'visible', 'destacado', 'orden', 'createdAt', 'updatedAt'
         ])
         && data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 160
         && data.tipo is string && (data.tipo == 'video' || data.tipo == 'imagen')
+        && (!('videoOrigen' in data) || (data.videoOrigen is string && (data.videoOrigen == 'mp4' || data.videoOrigen == 'tiktok')))
         && data.archivoUrl is string && data.archivoUrl.size() >= 1 && data.archivoUrl.size() <= 1000
         && data.imagenesUrls is list && data.imagenesUrls.size() >= 1 && data.imagenesUrls.size() <= 20
         && (data.imagenesUrls[0] is string && data.imagenesUrls[0].size() >= 1 && data.imagenesUrls[0].size() <= 1000)
         && data.portadaUrl is string && data.portadaUrl.size() >= 1 && data.portadaUrl.size() <= 1000
+        && (!('portadaWidth' in data) || (data.portadaWidth is number && data.portadaWidth > 0 && data.portadaWidth <= 20000))
+        && (!('portadaHeight' in data) || (data.portadaHeight is number && data.portadaHeight > 0 && data.portadaHeight <= 20000))
         && data.descripcion is string && data.descripcion.size() <= 1000
         && data.perteneceTipo is string && (data.perteneceTipo == 'cliente' || data.perteneceTipo == 'categoria')
         && data.clienteId is string && data.clienteId.size() <= 128
@@ -141,7 +145,8 @@ service cloud.firestore {
       allow update: if isAdmin() && isValidId(trabajoId) && isValidTrabajo(incoming())
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'titulo', 'tipo', 'archivoUrl', 'imagenesUrls', 'portadaUrl',
+          'titulo', 'tipo', 'videoOrigen', 'archivoUrl', 'imagenesUrls',
+          'portadaUrl', 'portadaWidth', 'portadaHeight',
           'descripcion', 'perteneceTipo', 'clienteId', 'categoriaId',
           'visible', 'destacado', 'orden', 'updatedAt'
         ]);
