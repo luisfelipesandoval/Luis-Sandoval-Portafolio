@@ -24,12 +24,24 @@ const TikTokIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5
   </svg>
 );
 
+const YouTubeIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+    className={className}
+  >
+    <path d="M23.5 6.2a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.51A3.02 3.02 0 0 0 .5 6.2 31.6 31.6 0 0 0 0 12a31.6 31.6 0 0 0 .5 5.8 3.02 3.02 0 0 0 2.12 2.14c1.88.51 9.38.51 9.38.51s7.5 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14A31.6 31.6 0 0 0 24 12a31.6 31.6 0 0 0-.5-5.8zM9.6 15.6V8.4L15.8 12l-6.2 3.6z" />
+  </svg>
+);
+
 export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, onSelect }) => {
   const [imgError, setImgError] = useState(false);
 
   const videoOrigin = trabajo.tipo === 'video' ? resolveVideoOrigen(trabajo) : null;
   const isTikTok = videoOrigin === 'tiktok';
-  const youtubeId = videoOrigin === 'youtube' ? extractYouTubeId(trabajo.archivoUrl) : null;
+  const isYouTube = videoOrigin === 'youtube';
+  const youtubeId = isYouTube ? extractYouTubeId(trabajo.archivoUrl) : null;
   const fallbackYoutubeThumb = youtubeId ? getYouTubeThumbnailUrl(youtubeId) : '';
 
   const coverSrc = isTikTok
@@ -131,6 +143,14 @@ export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, onSelect }) => {
                 className="w-6 h-6 rounded-md bg-black/80 border border-white/25 text-white flex items-center justify-center"
               >
                 <TikTokIcon className="w-3.5 h-3.5" />
+              </span>
+            )}
+            {isYouTube && (
+              <span
+                data-testid="badge-youtube"
+                className="w-6 h-6 rounded-md bg-black/80 border border-white/25 text-white flex items-center justify-center"
+              >
+                <YouTubeIcon className="w-3.5 h-3.5" />
               </span>
             )}
             <span

@@ -60,7 +60,7 @@ export function isYouTubeShortsUrl(url: string): boolean {
 }
 
 export function getYouTubeThumbnailUrl(videoId: string): string {
-  return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+  return `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
 }
 
 /**
@@ -84,15 +84,16 @@ export function extractTikTokVideoId(url: string): string | null {
 
 /**
  * Determina el origen efectivo de reproducción de un trabajo de tipo video.
+ * Prioriza la detección por URL de YouTube/TikTok para compatibilidad con trabajos existentes.
  */
 export function resolveVideoOrigen(
   trabajo: Pick<Trabajo, 'tipo' | 'archivoUrl' | 'videoOrigen'>
-): 'mp4' | 'tiktok' | 'youtube' {
+): VideoOrigen {
+  if (trabajo.videoOrigen === 'youtube' || extractYouTubeId(trabajo.archivoUrl)) {
+    return 'youtube';
+  }
   if (trabajo.videoOrigen === 'tiktok' || isTikTokUrl(trabajo.archivoUrl)) {
     return 'tiktok';
-  }
-  if (extractYouTubeId(trabajo.archivoUrl)) {
-    return 'youtube';
   }
   return 'mp4';
 }
@@ -191,7 +192,9 @@ export function validateTrabajoInput(input: {
 
   const urls = parseMultilineUrls(input.archivoRaw);
   const videoOrigen: VideoOrigen =
-    input.videoOrigen === 'tiktok' ? 'tiktok' : 'mp4';
+    input.videoOrigen === 'tiktok' || input.videoOrigen === 'youtube'
+      ? input.videoOrigen
+      : 'mp4';
 
   if (urls.length === 0) {
     return {
@@ -200,7 +203,9 @@ export function validateTrabajoInput(input: {
         input.tipo === 'video'
           ? videoOrigen === 'tiktok'
             ? 'El enlace de TikTok es obligatorio.'
-            : 'El enlace del video (.mp4 directo) es obligatorio.'
+            : videoOrigen === 'youtube'
+              ? 'El enlace de YouTube es obligatorio.'
+              : 'El enlace del video (.mp4 directo) es obligatorio.'
           : 'Debes pegar al menos un enlace de imagen.',
     };
   }
@@ -217,8 +222,15 @@ export function validateTrabajoInput(input: {
     };
   }
 
+  if (input.tipo === 'video' && videoOrigen === 'youtube' && !extractYouTubeId(urls[0])) {
+    return {
+      valid: false,
+      error: 'Pega un enlace válido de YouTube (youtube.com/watch?v=..., youtu.be/... o youtube.com/shorts/...).',
+    };
+  }
+
   const portada = input.portadaUrl.trim();
-  if (input.tipo === 'video' && videoOrigen !== 'tiktok' && !portada) {
+  if (input.tipo === 'video' && videoOrigen === 'mp4' && !portada) {
     return {
       valid: false,
       error: 'El enlace de la imagen de portada es obligatorio para los videos de archivo directo (.mp4).',

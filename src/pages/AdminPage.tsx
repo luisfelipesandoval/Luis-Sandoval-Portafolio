@@ -24,7 +24,6 @@ import {
   VideoOrigen,
 } from '../types/portfolio';
 import {
-  isTikTokUrl,
   parseMultilineUrls,
   resolveVideoOrigen,
   slugify,
@@ -122,11 +121,7 @@ export const AdminPage: React.FC = () => {
     setEditingTrabajoId(t.id);
     setTrabTitulo(t.titulo);
     setTrabTipo(t.tipo);
-    setTrabVideoOrigen(
-      t.tipo === 'video' && (t.videoOrigen === 'tiktok' || isTikTokUrl(t.archivoUrl))
-        ? 'tiktok'
-        : 'mp4'
-    );
+    setTrabVideoOrigen(t.tipo === 'video' ? resolveVideoOrigen(t) : 'mp4');
     setTrabArchivoRaw(
       t.tipo === 'imagen' && t.imagenesUrls?.length > 0
         ? t.imagenesUrls.join('\n')
@@ -501,7 +496,11 @@ export const AdminPage: React.FC = () => {
               {trabTipo === 'video' && (
                 <div className="space-y-1.5">
                   <span className="block text-xs text-neutral-300">Origen del video</span>
-                  <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Origen del video">
+                  <div
+                    className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+                    role="radiogroup"
+                    aria-label="Origen del video"
+                  >
                     <button
                       type="button"
                       role="radio"
@@ -528,6 +527,19 @@ export const AdminPage: React.FC = () => {
                     >
                       Enlace de TikTok
                     </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={trabVideoOrigen === 'youtube'}
+                      onClick={() => setTrabVideoOrigen('youtube')}
+                      className={`py-2 px-2 text-xs font-medium border transition-colors cursor-pointer ${
+                        trabVideoOrigen === 'youtube'
+                          ? 'bg-white text-black border-white'
+                          : 'bg-black text-neutral-300 border-neutral-800 hover:border-neutral-600'
+                      }`}
+                    >
+                      Enlace de YouTube
+                    </button>
                   </div>
                 </div>
               )}
@@ -537,7 +549,9 @@ export const AdminPage: React.FC = () => {
                   {trabTipo === 'video'
                     ? trabVideoOrigen === 'tiktok'
                       ? 'Enlace de TikTok'
-                      : 'Enlace del video (.mp4 directo)'
+                      : trabVideoOrigen === 'youtube'
+                        ? 'Enlace de YouTube'
+                        : 'Enlace del video (.mp4 directo)'
                     : 'Enlaces de imagen (uno por línea para galería)'}
                 </label>
                 {trabTipo === 'video' ? (
@@ -549,7 +563,9 @@ export const AdminPage: React.FC = () => {
                     placeholder={
                       trabVideoOrigen === 'tiktok'
                         ? 'https://www.tiktok.com/@usuario/video/...'
-                        : 'https://res.cloudinary.com/.../video.mp4'
+                        : trabVideoOrigen === 'youtube'
+                          ? 'https://www.youtube.com/watch?v=... o youtu.be/... o /shorts/...'
+                          : 'https://res.cloudinary.com/.../video.mp4'
                     }
                     className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 text-sm text-white focus:outline-none focus:border-white"
                   />
@@ -570,7 +586,7 @@ export const AdminPage: React.FC = () => {
               <div className="space-y-1.5">
                 <label htmlFor="trab-portada" className="block text-xs text-neutral-300">
                   Enlace de la imagen de portada{' '}
-                  {trabTipo === 'video' && trabVideoOrigen !== 'tiktok'
+                  {trabTipo === 'video' && trabVideoOrigen === 'mp4'
                     ? '(obligatorio)'
                     : '(opcional)'}
                 </label>
@@ -724,7 +740,9 @@ export const AdminPage: React.FC = () => {
                     ? 'Imagen'
                     : videoOrigin === 'tiktok'
                       ? 'Video · TikTok'
-                      : 'Video';
+                      : videoOrigin === 'youtube'
+                        ? 'Enlace de YouTube'
+                        : 'Video';
 
                 return (
                   <div
@@ -757,11 +775,11 @@ export const AdminPage: React.FC = () => {
                       )}
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-2 text-xs text-neutral-400">
-                          <span>{tipoLabel}</span>
+                          <span className="whitespace-nowrap shrink-0">{tipoLabel}</span>
                           <span>·</span>
                           <span className="truncate">{ownerLabel}</span>
                           <span>·</span>
-                          <span>{t.visible ? 'Visible' : 'Oculto'}</span>
+                          <span className="shrink-0">{t.visible ? 'Visible' : 'Oculto'}</span>
                         </div>
                         <h3 className="text-sm font-medium text-white truncate">{t.titulo}</h3>
                       </div>

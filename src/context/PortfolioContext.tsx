@@ -402,22 +402,23 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       .slice(0, 20);
 
     const primaryUrl = input.archivoUrl.trim().slice(0, 1000) || safeImagenes[0];
+    const ytId = input.tipo === 'video' ? extractYouTubeId(primaryUrl) : null;
     const resolvedVideoOrigen =
       input.tipo === 'video'
-        ? input.videoOrigen === 'tiktok' || isTikTokUrl(primaryUrl)
-          ? 'tiktok'
-          : 'mp4'
+        ? input.videoOrigen === 'youtube' || ytId
+          ? 'youtube'
+          : input.videoOrigen === 'tiktok' || isTikTokUrl(primaryUrl)
+            ? 'tiktok'
+            : 'mp4'
         : undefined;
-    const ytId =
-      input.tipo === 'video' && resolvedVideoOrigen !== 'tiktok'
-        ? extractYouTubeId(primaryUrl)
-        : null;
     const ytThumb = ytId ? getYouTubeThumbnailUrl(ytId) : '';
     const safePortada =
       input.tipo === 'video'
         ? resolvedVideoOrigen === 'tiktok'
           ? input.portadaUrl.trim().slice(0, 1000)
-          : (input.portadaUrl.trim() || ytThumb || primaryUrl).slice(0, 1000)
+          : resolvedVideoOrigen === 'youtube'
+            ? (input.portadaUrl.trim() || ytThumb).slice(0, 1000)
+            : (input.portadaUrl.trim() || primaryUrl).slice(0, 1000)
         : (input.portadaUrl.trim() || primaryUrl).slice(0, 1000);
 
     // Detectar y guardar ancho y alto natural de la portada para evitar saltos de diseño al cargar

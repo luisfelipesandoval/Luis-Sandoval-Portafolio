@@ -39,6 +39,17 @@ const TikTokLogo: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' })
   </svg>
 );
 
+const YouTubeLogo: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+    className={className}
+  >
+    <path d="M23.5 6.2a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.51A3.02 3.02 0 0 0 .5 6.2 31.6 31.6 0 0 0 0 12a31.6 31.6 0 0 0 .5 5.8 3.02 3.02 0 0 0 2.12 2.14c1.88.51 9.38.51 9.38.51s7.5 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14A31.6 31.6 0 0 0 24 12a31.6 31.6 0 0 0-.5-5.8zM9.6 15.6V8.4L15.8 12l-6.2 3.6z" />
+  </svg>
+);
+
 export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClose }) => {
   // Estado para galería de imágenes y zoom
   const [currentImageIdx, setCurrentImageIdx] = useState(0);
@@ -60,15 +71,17 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
   // Estado para incrustado oficial de TikTok (script cargado bajo demanda únicamente al abrir)
   const tiktokContainerRef = useRef<HTMLDivElement | null>(null);
   const [tiktokStatus, setTiktokStatus] = useState<'idle' | 'loading' | 'loaded' | 'failed'>('idle');
+  const [youtubeStatus, setYoutubeStatus] = useState<'idle' | 'loading' | 'loaded' | 'failed'>('idle');
 
   const videoOrigin = trabajo && trabajo.tipo === 'video' ? resolveVideoOrigen(trabajo) : null;
   const isTikTok = videoOrigin === 'tiktok';
+  const isYouTube = videoOrigin === 'youtube';
   const tiktokVideoId =
     trabajo && isTikTok ? extractTikTokVideoId(trabajo.archivoUrl) : null;
   const youtubeId =
-    trabajo && videoOrigin === 'youtube' ? extractYouTubeId(trabajo.archivoUrl) : null;
+    trabajo && isYouTube ? extractYouTubeId(trabajo.archivoUrl) : null;
   const isShorts =
-    trabajo && videoOrigin === 'youtube' ? isYouTubeShortsUrl(trabajo.archivoUrl) : false;
+    trabajo && isYouTube ? isYouTubeShortsUrl(trabajo.archivoUrl) : false;
 
   useEffect(() => {
     setCurrentImageIdx(0);
@@ -82,7 +95,21 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
     setCurrentTime(0);
     setDuration(0);
     setTiktokStatus('idle');
+    setYoutubeStatus('idle');
   }, [trabajo]);
+
+  useEffect(() => {
+    if (!trabajo || !isYouTube) return;
+    if (!youtubeId) {
+      setYoutubeStatus('failed');
+      return;
+    }
+    setYoutubeStatus('loading');
+    const timer = window.setTimeout(() => {
+      setYoutubeStatus((prev) => (prev === 'loaded' ? prev : 'failed'));
+    }, 6000);
+    return () => window.clearTimeout(timer);
+  }, [trabajo, isYouTube, youtubeId]);
 
   // Carga bajo demanda del script oficial de TikTok únicamente al abrir un video de TikTok
   useEffect(() => {
@@ -325,9 +352,9 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
               <ArrowUpRight className="w-3.5 h-3.5" />
             </a>
           )}
-          {youtubeId && (
+          {isYouTube && (
             <a
-              href={`https://www.youtube.com/watch?v=${youtubeId}`}
+              href={trabajo.archivoUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="px-3 py-1.5 border border-neutral-700 text-xs text-neutral-200 hover:border-white hover:text-white transition-colors inline-flex items-center gap-1.5"
@@ -482,22 +509,58 @@ export const WorkViewerModal: React.FC<WorkViewerModalProps> = ({ trabajo, onClo
               </div>
             )}
           </div>
-        ) : youtubeId ? (
-          /* Reproductor de YouTube incrustado bajo demanda */
-          <div
-            className={`${
-              isShorts
-                ? 'h-[74vh] max-h-[74vh] w-auto aspect-[9/16] max-w-full'
-                : 'w-full max-w-5xl aspect-video max-h-[74vh]'
-            } bg-black border border-neutral-800 rounded-lg overflow-hidden`}
-          >
-            <iframe
-              src={`https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1`}
-              title={trabajo.titulo}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              className="w-full h-full border-0"
-            />
+        ) : isYouTube ? (
+          /* Reproductor de YouTube incrustado bajo demanda con respaldo si falla */
+          <div className="w-full flex flex-col items-center justify-center max-h-[78vh]">
+            {!youtubeId || youtubeStatus === 'failed' ? (
+              <div
+                data-testid="youtube-fallback"
+                className="w-full max-w-sm rounded-lg border border-neutral-800 bg-[#0A0A0A] p-6 sm:p-8 flex flex-col items-center text-center gap-5"
+              >
+                {trabajo.portadaUrl && (
+                  <img
+                    src={trabajo.portadaUrl}
+                    alt={trabajo.titulo}
+                    referrerPolicy="no-referrer"
+                    className="max-h-56 w-auto max-w-full object-contain rounded-md border border-neutral-800"
+                  />
+                )}
+                <div className="flex flex-col items-center gap-2">
+                  <YouTubeLogo className="w-7 h-7 text-white" />
+                  <p className="text-sm text-neutral-300">
+                    No se pudo cargar el video incrustado de YouTube.
+                  </p>
+                </div>
+                <a
+                  href={trabajo.archivoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-black text-sm font-medium rounded-md hover:bg-neutral-200 transition-colors"
+                >
+                  <span>Ver en YouTube</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </a>
+              </div>
+            ) : (
+              <div
+                data-testid="youtube-embed-container"
+                className={`${
+                  isShorts
+                    ? 'h-[74vh] max-h-[74vh] w-auto aspect-[9/16] max-w-full'
+                    : 'w-full max-w-5xl aspect-video max-h-[74vh]'
+                } bg-black border border-neutral-800 rounded-lg overflow-hidden`}
+              >
+                <iframe
+                  src={`https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
+                  title={trabajo.titulo}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  onLoad={() => setYoutubeStatus('loaded')}
+                  onError={() => setYoutubeStatus('failed')}
+                  className="w-full h-full border-0"
+                />
+              </div>
+            )}
           </div>
         ) : (
           /* Reproductor de video propio para archivos MP4 directos, ajustado sin recortes */

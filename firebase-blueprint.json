@@ -130,12 +130,12 @@
         },
         "videoOrigen": {
           "type": "string",
-          "description": "Origen del video cuando tipo == video: mp4 (archivo directo) o tiktok (enlace de TikTok)",
-          "enum": ["mp4", "tiktok"]
+          "description": "Origen del video cuando tipo == video: mp4 (archivo directo), tiktok (enlace de TikTok) o youtube (enlace de YouTube)",
+          "enum": ["mp4", "tiktok", "youtube"]
         },
         "archivoUrl": {
           "type": "string",
-          "description": "Enlace directo del archivo principal (.mp4, enlace de TikTok o primera imagen)",
+          "description": "Enlace directo del archivo principal (.mp4, enlace de TikTok, enlace de YouTube o primera imagen)",
           "minLength": 1,
           "maxLength": 1000
         },
@@ -145,7 +145,7 @@
         },
         "portadaUrl": {
           "type": "string",
-          "description": "Enlace de imagen de portada (obligatorio para videos .mp4 directos, opcional para enlaces de TikTok)",
+          "description": "Enlace de imagen de portada (obligatorio para videos .mp4 directos, opcional para enlaces de TikTok y YouTube)",
           "maxLength": 1000
         },
         "portadaWidth": {

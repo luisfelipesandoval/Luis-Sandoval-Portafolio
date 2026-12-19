@@ -31,7 +31,7 @@ test('extractYouTubeId parses standard, short, embed, and Shorts YouTube URLs', 
   assert.equal(extractYouTubeId('https://res.cloudinary.com/demo/video/upload/reel.mp4'), null);
   assert.equal(
     getYouTubeThumbnailUrl('dQw4w9WgXcQ'),
-    'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
+    'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
   );
 });
 
@@ -79,9 +79,17 @@ test('TikTok URL parsing and resolveVideoOrigen detect TikTok, YouTube, and MP4 
     }),
     'youtube'
   );
+  assert.equal(
+    resolveVideoOrigen({
+      tipo: 'video',
+      videoOrigen: 'mp4',
+      archivoUrl: 'https://www.youtube.com/shorts/dQw4w9WgXcQ',
+    }),
+    'youtube'
+  );
 });
 
-test('validateTrabajoInput requires cover image for mp4 and makes it optional for tiktok video origins', () => {
+test('validateTrabajoInput requires cover image for mp4 and makes it optional for tiktok and youtube origins', () => {
   const missingCoverMp4 = validateTrabajoInput({
     titulo: 'Reel Comercial',
     tipo: 'video',
@@ -125,6 +133,28 @@ test('validateTrabajoInput requires cover image for mp4 and makes it optional fo
     clienteId: 'cliente-1',
   });
   assert.equal(validTikTokWithCover.valid, true);
+
+  const validYouTubeWithoutCover = validateTrabajoInput({
+    titulo: 'Short de YouTube',
+    tipo: 'video',
+    videoOrigen: 'youtube',
+    archivoRaw: 'https://www.youtube.com/shorts/dQw4w9WgXcQ',
+    portadaUrl: '',
+    perteneceTipo: 'cliente',
+    clienteId: 'cliente-1',
+  });
+  assert.equal(validYouTubeWithoutCover.valid, true);
+
+  const invalidYouTubeUrl = validateTrabajoInput({
+    titulo: 'Video YouTube',
+    tipo: 'video',
+    videoOrigen: 'youtube',
+    archivoRaw: 'https://vimeo.com/123456789',
+    portadaUrl: '',
+    perteneceTipo: 'cliente',
+    clienteId: 'cliente-1',
+  });
+  assert.equal(invalidYouTubeUrl.valid, false);
 
   const missingClient = validateTrabajoInput({
     titulo: 'Reel Comercial',

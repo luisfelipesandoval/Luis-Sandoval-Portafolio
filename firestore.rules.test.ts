@@ -60,13 +60,20 @@ function isValidTrabajo(data: Record<string, unknown>): boolean {
   }
   if (typeof data.titulo !== 'string' || data.titulo.length < 1 || data.titulo.length > 160) return false;
   if (data.tipo !== 'video' && data.tipo !== 'imagen') return false;
-  if ('videoOrigen' in data && data.videoOrigen !== 'mp4' && data.videoOrigen !== 'tiktok') return false;
+  if (
+    'videoOrigen' in data &&
+    data.videoOrigen !== 'mp4' &&
+    data.videoOrigen !== 'tiktok' &&
+    data.videoOrigen !== 'youtube'
+  ) {
+    return false;
+  }
   if (typeof data.archivoUrl !== 'string' || data.archivoUrl.length < 1 || data.archivoUrl.length > 1000) return false;
   if (!Array.isArray(data.imagenesUrls) || data.imagenesUrls.length < 1 || data.imagenesUrls.length > 20) return false;
   if (typeof data.portadaUrl !== 'string' || data.portadaUrl.length > 1000) return false;
   if (
     data.portadaUrl.length < 1 &&
-    !(data.tipo === 'video' && data.videoOrigen === 'tiktok')
+    !(data.tipo === 'video' && (data.videoOrigen === 'tiktok' || data.videoOrigen === 'youtube'))
   ) {
     return false;
   }
@@ -206,6 +213,22 @@ test('Trabajo optional fields: videoOrigen and portadaWidth/portadaHeight valida
       videoOrigen: 'tiktok',
       portadaWidth: 1080,
       portadaHeight: 1920,
+    }),
+    true
+  );
+  assert.equal(
+    isValidTrabajo({
+      ...validTrabajoPayload,
+      videoOrigen: 'youtube',
+      portadaUrl: 'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    }),
+    true
+  );
+  assert.equal(
+    isValidTrabajo({
+      ...validTrabajoPayload,
+      videoOrigen: 'youtube',
+      portadaUrl: '',
     }),
     true
   );

@@ -28,7 +28,7 @@ export interface Categoria {
 }
 
 export type TipoTrabajo = 'video' | 'imagen';
-export type VideoOrigen = 'mp4' | 'tiktok';
+export type VideoOrigen = 'mp4' | 'tiktok' | 'youtube';
 export type PerteneceTipo = 'cliente' | 'categoria';
 
 export interface Trabajo {
