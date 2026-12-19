@@ -842,7 +842,7 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Enlaces a redes: Instagram, TikTok, LinkedIn, Behance */}
+          {/* Enlaces a redes: Instagram */}
           <div className="mt-10 pt-8 border-t border-neutral-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="flex flex-wrap items-center gap-6">
               {SITE_CONFIG.redes.map((red) => (

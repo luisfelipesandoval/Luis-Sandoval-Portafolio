@@ -11,12 +11,9 @@ export const SITE_CONFIG = {
   nombre: 'Luis Sandoval',
   rol: '[CREADOR MULTIMEDIA Y DISEÑADOR]',
   adminEmail: 'chat.gpt.sandoval@gmail.com',
-  whatsappUrl: 'https://wa.me/[TU NÚMERO CON CÓDIGO DE PAÍS]',
+  whatsappUrl: 'https://wa.me/51915978491',
   redes: [
-    { nombre: 'Instagram', url: 'https://instagram.com/' },
-    { nombre: 'TikTok', url: 'https://tiktok.com/' },
-    { nombre: 'LinkedIn', url: 'https://linkedin.com/' },
-    { nombre: 'Behance', url: 'https://behance.net/' },
+    { nombre: 'Instagram', url: 'https://www.instagram.com/undecidedn4me/' },
   ],
 };
 
