@@ -81,7 +81,7 @@ test('TikTok URL parsing and resolveVideoOrigen detect TikTok, YouTube, and MP4 
   );
 });
 
-test('validateTrabajoInput requires cover image for both mp4 and tiktok video origins and validates TikTok URLs', () => {
+test('validateTrabajoInput requires cover image for mp4 and makes it optional for tiktok video origins', () => {
   const missingCoverMp4 = validateTrabajoInput({
     titulo: 'Reel Comercial',
     tipo: 'video',
@@ -102,7 +102,7 @@ test('validateTrabajoInput requires cover image for both mp4 and tiktok video or
     perteneceTipo: 'cliente',
     clienteId: 'cliente-1',
   });
-  assert.equal(missingCoverTikTok.valid, false);
+  assert.equal(missingCoverTikTok.valid, true);
 
   const invalidTikTokUrl = validateTrabajoInput({
     titulo: 'Edit Vertical TikTok',

@@ -145,8 +145,7 @@
         },
         "portadaUrl": {
           "type": "string",
-          "description": "Enlace de imagen de portada (obligatorio para videos)",
-          "minLength": 1,
+          "description": "Enlace de imagen de portada (obligatorio para videos .mp4 directos, opcional para enlaces de TikTok)",
           "maxLength": 1000
         },
         "portadaWidth": {

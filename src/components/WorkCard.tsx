@@ -32,10 +32,13 @@ export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, onSelect }) => {
   const youtubeId = videoOrigin === 'youtube' ? extractYouTubeId(trabajo.archivoUrl) : null;
   const fallbackYoutubeThumb = youtubeId ? getYouTubeThumbnailUrl(youtubeId) : '';
 
-  const coverSrc =
-    trabajo.tipo === 'video'
+  const coverSrc = isTikTok
+    ? (trabajo.portadaUrl || '').trim()
+    : trabajo.tipo === 'video'
       ? trabajo.portadaUrl || fallbackYoutubeThumb || trabajo.imagenesUrls[0] || trabajo.archivoUrl
       : trabajo.portadaUrl || trabajo.imagenesUrls[0] || trabajo.archivoUrl;
+
+  const isTikTokWithoutCover = isTikTok && !coverSrc;
 
   const galleryCount = trabajo.imagenesUrls?.length || 1;
   const hasDimensions =
@@ -43,6 +46,39 @@ export const WorkCard: React.FC<WorkCardProps> = ({ trabajo, onSelect }) => {
     typeof trabajo.portadaHeight === 'number' &&
     trabajo.portadaWidth > 0 &&
     trabajo.portadaHeight > 0;
+
+  if (isTikTokWithoutCover) {
+    return (
+      <button
+        type="button"
+        onClick={() => onSelect(trabajo)}
+        aria-label={`Ver trabajo: ${trabajo.titulo}`}
+        data-testid={`work-card-${trabajo.id}`}
+        className="group relative block w-full text-left break-inside-avoid mb-3 sm:mb-4 rounded-lg border border-neutral-800 bg-[#0A0A0A] hover:border-neutral-500 focus-visible:outline-none focus-visible:border-white transition-colors duration-300 overflow-hidden cursor-pointer"
+      >
+        <div
+          data-testid="tiktok-placeholder-9-16"
+          className="relative w-full aspect-[9/16] bg-[#0A0A0A] flex flex-col justify-between p-4"
+        >
+          <div className="h-4" aria-hidden="true" />
+
+          <div className="flex flex-col items-center justify-center gap-3">
+            <TikTokIcon className="w-8 h-8 sm:w-9 sm:h-9 text-white" />
+            <span
+              data-testid="badge-play"
+              className="w-11 h-11 rounded-full bg-black/80 border border-neutral-500 group-hover:bg-white group-hover:text-black group-hover:border-white text-white flex items-center justify-center transition-colors duration-200"
+            >
+              <Play className="w-4 h-4 fill-current ml-0.5" />
+            </span>
+          </div>
+
+          <h3 className="text-xs sm:text-sm font-medium text-white tracking-tight leading-snug line-clamp-2 text-center">
+            {trabajo.titulo}
+          </h3>
+        </div>
+      </button>
+    );
+  }
 
   return (
     <button

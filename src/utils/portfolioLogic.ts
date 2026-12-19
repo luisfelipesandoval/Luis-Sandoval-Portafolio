@@ -218,10 +218,10 @@ export function validateTrabajoInput(input: {
   }
 
   const portada = input.portadaUrl.trim();
-  if (input.tipo === 'video' && !portada) {
+  if (input.tipo === 'video' && videoOrigen !== 'tiktok' && !portada) {
     return {
       valid: false,
-      error: 'El enlace de la imagen de portada es obligatorio para todos los videos.',
+      error: 'El enlace de la imagen de portada es obligatorio para los videos de archivo directo (.mp4).',
     };
   }
   if (portada.length > 1000) {

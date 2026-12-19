@@ -92,7 +92,11 @@ service cloud.firestore {
         && data.archivoUrl is string && data.archivoUrl.size() >= 1 && data.archivoUrl.size() <= 1000
         && data.imagenesUrls is list && data.imagenesUrls.size() >= 1 && data.imagenesUrls.size() <= 20
         && (data.imagenesUrls[0] is string && data.imagenesUrls[0].size() >= 1 && data.imagenesUrls[0].size() <= 1000)
-        && data.portadaUrl is string && data.portadaUrl.size() >= 1 && data.portadaUrl.size() <= 1000
+        && data.portadaUrl is string && data.portadaUrl.size() <= 1000
+        && (
+          data.portadaUrl.size() >= 1 ||
+          (data.tipo == 'video' && 'videoOrigen' in data && data.videoOrigen == 'tiktok')
+        )
         && (!('portadaWidth' in data) || (data.portadaWidth is number && data.portadaWidth > 0 && data.portadaWidth <= 20000))
         && (!('portadaHeight' in data) || (data.portadaHeight is number && data.portadaHeight > 0 && data.portadaHeight <= 20000))
         && data.descripcion is string && data.descripcion.size() <= 1000

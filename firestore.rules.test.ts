@@ -63,7 +63,13 @@ function isValidTrabajo(data: Record<string, unknown>): boolean {
   if ('videoOrigen' in data && data.videoOrigen !== 'mp4' && data.videoOrigen !== 'tiktok') return false;
   if (typeof data.archivoUrl !== 'string' || data.archivoUrl.length < 1 || data.archivoUrl.length > 1000) return false;
   if (!Array.isArray(data.imagenesUrls) || data.imagenesUrls.length < 1 || data.imagenesUrls.length > 20) return false;
-  if (typeof data.portadaUrl !== 'string' || data.portadaUrl.length < 1 || data.portadaUrl.length > 1000) return false;
+  if (typeof data.portadaUrl !== 'string' || data.portadaUrl.length > 1000) return false;
+  if (
+    data.portadaUrl.length < 1 &&
+    !(data.tipo === 'video' && data.videoOrigen === 'tiktok')
+  ) {
+    return false;
+  }
   if (
     'portadaWidth' in data &&
     (typeof data.portadaWidth !== 'number' || data.portadaWidth <= 0 || data.portadaWidth > 20000)
@@ -178,6 +184,22 @@ test('Dirty Dozen #5-12: Schema, Shadow Fields, ID Poisoning, Array & Mutual Exc
 });
 
 test('Trabajo optional fields: videoOrigen and portadaWidth/portadaHeight validate cleanly', () => {
+  assert.equal(
+    isValidTrabajo({
+      ...validTrabajoPayload,
+      videoOrigen: 'tiktok',
+      portadaUrl: '',
+    }),
+    true
+  );
+  assert.equal(
+    isValidTrabajo({
+      ...validTrabajoPayload,
+      videoOrigen: 'mp4',
+      portadaUrl: '',
+    }),
+    false
+  );
   assert.equal(
     isValidTrabajo({
       ...validTrabajoPayload,
